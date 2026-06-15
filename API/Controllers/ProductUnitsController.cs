@@ -3,7 +3,6 @@ using Application.Features.ProductUnits.Commands.CreateProductUnit;
 using Application.Features.ProductUnits.Commands.DeactivateProductUnite;
 using Application.Features.ProductUnits.Commands.RaactiveProductUnit;
 using Application.Features.ProductUnits.Commands.UpdateProductUnit;
-using Application.Features.ProductUnits.Queries.GetUnitByBarcode;
 using Application.Features.ProductUnits.Queries.GetUnitProductById;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -52,12 +51,12 @@ namespace API.Controllers
             return Ok(new { Success = true, Data = result, Message = "تم تعديل وحدة المنتج بنجاح." });
         }
 
-        [HttpDelete("{unitId}")]
+        [HttpPut("{unitId}/deactivate")]
         [Authorize(Policy = "DEACTIVATE_PRODUCT_UNIT")]
         public async Task<IActionResult> DeactivateProductUnit(int unitId)
         {
             var result = await _mediator.Send(new DeactivateProductUnitCommand(unitId));
-            return Ok(new { Success = true, Data = result, Message = "تم إيقاف الوحدة بنجاح." });
+            return Ok(new {result.Success, result.Message });
         }
 
         [HttpPut("{unitId}/reactivate")]
@@ -65,7 +64,7 @@ namespace API.Controllers
         public async Task<IActionResult> ReactivateProductUnit(int unitId)
         {
             var result = await _mediator.Send(new ReactivateProductUnitCommand(unitId));
-            return Ok(new { Success = true, Data = result, Message = "تم تفعيل الوحدة بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
 
         [HttpGet]
@@ -76,13 +75,6 @@ namespace API.Controllers
             return Ok(new { Success = true, Data = result, Message = "تم جلب وحدات المنتج بنجاح." });
         }
 
-        [HttpGet("barcode/{barcode}")]
-        [Authorize(Policy = "SEARCH_UNIT_BY_BARCODE")]
-        public async Task<IActionResult> GetUnitsByBarcode(string barcode)
-        {
-            var result = await _mediator.Send(new GetUnitByBarcodeQuery(barcode));
-            return Ok(new { Success = true, Data = result, Message = "تم العثور على المنتج بنجاح." });
-        }
 
     }
 }

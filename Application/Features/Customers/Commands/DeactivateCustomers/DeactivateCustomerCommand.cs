@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using Application.DTOs;
+using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,5 +8,5 @@ using System.Threading.Tasks;
 
 namespace Application.Features.Customers.Commands.DeactivateCustomers
 {
-    public record DeactivateCustomerCommand(int CustomerId) : IRequest<bool>;
+    public record DeactivateCustomerCommand(int CustomerId) : IRequest<ActionResponse>;
 }

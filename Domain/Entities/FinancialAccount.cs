@@ -15,7 +15,7 @@ public partial class FinancialAccount
 
     public decimal CurrentBalance { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

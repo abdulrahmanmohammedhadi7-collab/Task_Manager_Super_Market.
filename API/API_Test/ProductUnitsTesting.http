@@ -1,0 +1,75 @@
+﻿@HostAddress = http://localhost:5270
+
+### ==========================================
+### 0️⃣ تسجيل الدخول للحصول على التوكن
+### ==========================================
+# @name login
+POST {{HostAddress}}/api/users/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Password123"
+}
+
+### سحب التوكن
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJqdGkiOiJiYThhM2MyZi1hMzJlLTQ4YzYtYTI0Ny03ZWI0ZmNkYmZiMWEiLCJQZXJtaXNzaW9uIjpbIkFTU0lHTl9ST0xFIiwiQVNTSUdOX1JPTEVfUEVSTUlTU0lPTiIsIkNIQU5HRV9QQVNTV09SRCIsIkNSRUFURV9DQVRFR09SWSIsIkNSRUFURV9DVVNUT01FUiIsIkNSRUFURV9QRVJNSVNTSU9OIiwiQ1JFQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJDUkVBVEVfUFJPRFVDVCIsIkNSRUFURV9QUk9EVUNUX1VOSVQiLCJDUkVBVEVfUk9MRSIsIkNSRUFURV9TVVBQTElFUiIsIkNSRUFURV9VU0VSIiwiREVBQ1RJVkFURV9DQVRFR09SWSIsIkRFQUNUSVZBVEVfQ1VTVE9NRVIiLCJERUFDVElWQVRFX1BFUk1JU1NJT04iLCJERUFDVElWQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJERUFDVElWQVRFX1BST0RVQ1QiLCJERUFDVElWQVRFX1BST0RVQ1RfVU5JVCIsIkRFQUNUSVZBVEVfUk9MRSIsIkRFQUNUSVZBVEVfU1VQUExJRVIiLCJERUFDVElWQVRFX1VTRVIiLCJHRVRfQUNUSVZFX1BFUk1JU1NJT05TIiwiR0VUX0FDVElWRV9ST09UUyIsIkdFVF9BQ1RJVkVfU1VCUyIsIkdFVF9BTExfUk9MRVMiLCJHRVRfQUxMX1VTRVJTIiwiR0VUX0NBVEVHT1JZX0JZX0lEIiwiR0VUX0NBVEVHT1JZX1RSRUUiLCJHRVRfQ1VTVE9NRVJfQkFMQU5DRVMiLCJHRVRfQ1VTVE9NRVJfQllfSUQiLCJHRVRfREVBQ1RJVkFURURfQ0FURUdPUklFUyIsIkdFVF9ERUFDVElWQVRFRF9QRVJNSVNTSU9OUyIsIkdFVF9MRUFGX0NBVEVHT1JJRVMiLCJHRVRfUEVSTUlTU0lPTl9CWV9JRCIsIkdFVF9QRVJNSVNTSU9OX0dST1VQX0RFVEFJTFMiLCJHRVRfUEVSTUlTU0lPTlNfRk9SX0dST1VQIiwiR0VUX1BFUk1JU1NJT05TX0ZPUl9ST0xFIiwiR0VUX1JPTEVfQllfSUQiLCJHRVRfUk9MRVNfRk9SX1VTRVIiLCJHRVRfVVNFUl9CWV9JRCIsIk1BTkFHRV9QUk9EVUNUU19TRUFSQ0giLCJSRUFDVElWQVRFX0NBVEVHT1JZIiwiUkVBQ1RJVkFURV9DVVNUT01FUiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlJFQUNUSVZBVEVfUFJPRFVDVCIsIlJFQUNUSVZBVEVfUFJPRFVDVF9VTklUIiwiUkVBQ1RJVkFURV9ST0xFIiwiUkVBQ1RJVkFURV9TVVBQTElFUiIsIlJFQUNUSVZBVEVfVVNFUiIsIlJFVk9LRV9ST0xFIiwiUkVWT0tFX1JPTEVfUEVSTUlTU0lPTiIsIlNFQVJDSF9DVVNUT01FUlMiLCJTRUFSQ0hfVU5JVF9CWV9CQVJDT0RFIiwiVVBEQVRFX0NBVEVHT1JZIiwiVVBEQVRFX0NVU1RPTUVSIiwiVVBEQVRFX1BFUk1JU1NJT04iLCJVUERBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlVQREFURV9QUk9EVUNUIiwiVVBEQVRFX1BST0RVQ1RfVU5JVCIsIlVQREFURV9ST0xFIiwiVVBEQVRFX1NVUFBMSUVSIiwiVVBEQVRFX1VTRVIiLCJWSUVXX0FDVElWRV9QUk9EVUNUX0JZX0NBVEVHT1JZIiwiVklFV19MT1dfU1RPQ0siLCJWSUVXX1BST0RVQ1RfVU5JVFMiLCJWSUVXX1FVSUNLX0lURU1TIiwiVklFV19ST0xFU19GT1JfUEVSTUlTU0lPTiIsIlZJRVdfU1VQUExJRVJfQkFMQU5DRVMiLCJWSUVXX1NVUFBMSUVSX0JZX0lEIiwiVklFV19TVVBQTElFUlMiLCJWSUVXX1VTRVJTX0lOX1JPTEUiXSwiZXhwIjoxNzgxMjY0NTMzLCJpc3MiOiJTdXBlck1hcmtldEFwaSIsImF1ZCI6IlN1cGVyTWFya2V0QW5kcm9pZENsaWVudCJ9.dbhcf6Mt0ihpEo-ScNKNUR9KGtgRcGA4YIUrOG7pPKg
+
+
+### ==========================================
+### متغيرات הפحص (הتأكد من الـ IDs לפני הפحص)
+### ==========================================
+@TestProductId = 1
+@TestUnitId = 1
+@TestBarcode = "6281001234567"
+
+### 1️⃣ إنشاء وحدة جديدة لمنتج (Create Unit)
+POST {{HostAddress}}/api/products/{{TestProductId}}/units
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitName": "حبة",
+  "barcode": "6281001234567",
+  "piecesPerUnit": 1.0,
+  "currencyId": 1,
+  "salePrice": 150.00
+}
+
+### 2️⃣ إنشاء وحدة أخرى لنفس المنتج (مثلاً: كرتون)
+POST {{HostAddress}}/api/products/{{TestProductId}}/units
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitName": "كرتون",
+  "barcode": "6281001234568",
+  "piecesPerUnit": 24.0,
+  "currencyId": 1,
+  "salePrice": 3500.00
+}
+
+### 3️⃣ جلب כל الوحدات التابعة لمنتج (Get All Units For Product)
+GET {{HostAddress}}/api/products/{{TestProductId}}/units
+Authorization: Bearer {{token}}
+
+### 4️⃣ تعديل بيانات وحدة (Update Unit)
+PUT {{HostAddress}}/api/products/{{TestProductId}}/units/{{TestUnitId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitName": "حبة كبيرة",
+  "barcode": "6281001234567",
+  "piecesPerUnit": 1.0,
+  "currencyId": 1,
+  "salePrice": 200.00
+}
+
+### 5️⃣ إيقاف / تعطيل وحدة (Deactivate Unit)
+PUT {{HostAddress}}/api/products/{{TestProductId}}/units/{{TestUnitId}}/deactivate
+Authorization: Bearer {{token}}
+
+### 6️⃣ إعادة تفعيل وحدة (Reactivate Unit)
+PUT {{HostAddress}}/api/products/{{TestProductId}}/units/{{TestUnitId}}/reactivate
+Authorization: Bearer {{token}}

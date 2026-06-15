@@ -1,0 +1,102 @@
+﻿@HostAddress = http://localhost:5270
+
+### ==========================================
+### 0️⃣ تسجيل الدخول للحصول על ה- Token
+### ==========================================
+# @name login
+POST {{HostAddress}}/api/users/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Password123"
+}
+
+### سحب ה- Token
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJqdGkiOiI4MTY3YzFlNi1lNmEyLTQ4NjYtOWUxNS00ZmU3YTYyZWJlODEiLCJQZXJtaXNzaW9uIjpbIkFTU0lHTl9ST0xFIiwiQVNTSUdOX1JPTEVfUEVSTUlTU0lPTiIsIkNIQU5HRV9QQVNTV09SRCIsIkNSRUFURV9DQVRFR09SWSIsIkNSRUFURV9DVVNUT01FUiIsIkNSRUFURV9QRVJNSVNTSU9OIiwiQ1JFQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJDUkVBVEVfUFJPRFVDVCIsIkNSRUFURV9QUk9EVUNUX1VOSVQiLCJDUkVBVEVfUk9MRSIsIkNSRUFURV9TVVBQTElFUiIsIkNSRUFURV9VU0VSIiwiREVBQ1RJVkFURV9DQVRFR09SWSIsIkRFQUNUSVZBVEVfQ1VTVE9NRVIiLCJERUFDVElWQVRFX1BFUk1JU1NJT04iLCJERUFDVElWQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJERUFDVElWQVRFX1BST0RVQ1QiLCJERUFDVElWQVRFX1BST0RVQ1RfVU5JVCIsIkRFQUNUSVZBVEVfUk9MRSIsIkRFQUNUSVZBVEVfU1VQUExJRVIiLCJERUFDVElWQVRFX1VTRVIiLCJHRVRfQUNUSVZFX1BFUk1JU1NJT05TIiwiR0VUX0FDVElWRV9ST09UUyIsIkdFVF9BQ1RJVkVfU1VCUyIsIkdFVF9BTExfUk9MRVMiLCJHRVRfQUxMX1VTRVJTIiwiR0VUX0NBVEVHT1JZX0JZX0lEIiwiR0VUX0NBVEVHT1JZX1RSRUUiLCJHRVRfQ1VTVE9NRVJfQkFMQU5DRVMiLCJHRVRfQ1VTVE9NRVJfQllfSUQiLCJHRVRfREVBQ1RJVkFURURfQ0FURUdPUklFUyIsIkdFVF9ERUFDVElWQVRFRF9QRVJNSVNTSU9OUyIsIkdFVF9MRUFGX0NBVEVHT1JJRVMiLCJHRVRfUEVSTUlTU0lPTl9CWV9JRCIsIkdFVF9QRVJNSVNTSU9OX0dST1VQX0RFVEFJTFMiLCJHRVRfUEVSTUlTU0lPTlNfRk9SX0dST1VQIiwiR0VUX1BFUk1JU1NJT05TX0ZPUl9ST0xFIiwiR0VUX1JPTEVfQllfSUQiLCJHRVRfUk9MRVNfRk9SX1VTRVIiLCJHRVRfVVNFUl9CWV9JRCIsIk1BTkFHRV9QUk9EVUNUU19TRUFSQ0giLCJSRUFDVElWQVRFX0NBVEVHT1JZIiwiUkVBQ1RJVkFURV9DVVNUT01FUiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlJFQUNUSVZBVEVfUFJPRFVDVCIsIlJFQUNUSVZBVEVfUFJPRFVDVF9VTklUIiwiUkVBQ1RJVkFURV9ST0xFIiwiUkVBQ1RJVkFURV9TVVBQTElFUiIsIlJFQUNUSVZBVEVfVVNFUiIsIlJFVk9LRV9ST0xFIiwiUkVWT0tFX1JPTEVfUEVSTUlTU0lPTiIsIlNFQVJDSF9DVVNUT01FUlMiLCJTRUFSQ0hfVU5JVF9CWV9CQVJDT0RFIiwiVVBEQVRFX0NBVEVHT1JZIiwiVVBEQVRFX0NVU1RPTUVSIiwiVVBEQVRFX1BFUk1JU1NJT04iLCJVUERBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlVQREFURV9QUk9EVUNUIiwiVVBEQVRFX1BST0RVQ1RfVU5JVCIsIlVQREFURV9ST0xFIiwiVVBEQVRFX1NVUFBMSUVSIiwiVVBEQVRFX1VTRVIiLCJWSUVXX0FDVElWRV9QUk9EVUNUX0JZX0NBVEVHT1JZIiwiVklFV19MT1dfU1RPQ0siLCJWSUVXX1BFUk1JU1NJT05fR1JPVVBTIiwiVklFV19QUk9EVUNUX1VOSVRTIiwiVklFV19RVUlDS19JVEVNUyIsIlZJRVdfUk9MRVNfRk9SX1BFUk1JU1NJT04iLCJWSUVXX1NVUFBMSUVSX0JBTEFOQ0VTIiwiVklFV19TVVBQTElFUl9CWV9JRCIsIlZJRVdfU1VQUExJRVJTIiwiVklFV19VU0VSU19JTl9ST0xFIl0sImV4cCI6MTc4MTI3MDgwMCwiaXNzIjoiU3VwZXJNYXJrZXRBcGkiLCJhdWQiOiJTdXBlck1hcmtldEFuZHJvaWRDbGllbnQifQ.X-wj-un5QTdxG6kRvSYNYXNh0E5kbS0o0CC4iwCkcG4
+
+
+
+### ==========================================
+### 1️⃣ إنشاء عميل جديد (Create Customer)
+### ==========================================
+# @name createCustomer
+POST {{HostAddress}}/api/customers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "شركة التوريدات الكبرى",
+  "phone": "777123456",
+  "creditLimitYER": 500000,
+  "creditLimitSAR": 5000
+}
+
+### سحب ID العميل החדש
+@NewCustomerId = 1
+
+
+### ==========================================
+### 2️⃣ محاولة إنشاء عميل بنفس رقم الهاتف (يجب أن יرجع 400 Bad Request)
+### ==========================================
+POST {{HostAddress}}/api/customers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "عميل آخر",
+  "phone": "777123456", 
+  "creditLimitYER": 0,
+  "creditLimitSAR": 0
+}
+
+
+### ==========================================
+### 3️⃣ تعديل العميل (Update Customer)
+### ==========================================
+PUT {{HostAddress}}/api/customers/{{NewCustomerId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "شركة التوريدات الكبرى (מحدث)",
+  "phone": "777123456",
+  "creditLimitYER": 800000,
+  "creditLimitSAR": 8000
+}
+
+
+### ==========================================
+### 4️⃣ إيقاف العميل (Deactivate - Soft Delete)
+### (يجب أن יنجح لأن رصيده 0 حالياً)
+### ==========================================
+PUT {{HostAddress}}/api/customers/{{NewCustomerId}}/deactivate
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 5️⃣ إعادة תفعيل العميل (Reactivate)
+### ==========================================
+PUT {{HostAddress}}/api/customers/{{NewCustomerId}}/reactivate
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 6️⃣ جلب تفاصيل العميل بالـ ID
+### ==========================================
+GET {{HostAddress}}/api/customers/{{NewCustomerId}}
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 7️⃣ جلب كشف الأرصدة (Customer Balances)
+### ==========================================
+GET {{HostAddress}}/api/customers/balances
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 8️⃣ بحث العملاء (Search Customers)
+### ==========================================
+GET {{HostAddress}}/api/customers/search
+Authorization: Bearer {{token}}

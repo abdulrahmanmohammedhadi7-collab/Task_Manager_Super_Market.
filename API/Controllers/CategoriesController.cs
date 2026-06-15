@@ -38,14 +38,7 @@ public class CategoriesController : ControllerBase
       
         var response = await _mediator.Send(command);
 
-        return Ok(new
-        {
-            Success = true,
-            CategoryId = response,
-            Message = "تم إنشاء القسم بنجاح"
-        }); ;
-
-
+        return Ok(new {Success = true, CategoryId = response, Message = "تم إنشاء القسم بنجاح"}); ;
     }
 
 
@@ -54,12 +47,7 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> UpdateCategory(int id, [FromBody] UpdateCategoryRequest request)
     {
 
-        var command = new UpdateCategoryCommand(
-            id,
-            request.Name,
-            request.ParentCategoryId
-     
-        );
+        var command = new UpdateCategoryCommand(id, request.Name,request.ParentCategoryId );
 
         var result = await _mediator.Send(command);
 
@@ -71,9 +59,9 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> ReactivateCategory(int id)
     {
         var command = new ReactivateCategoryCommand(id);
-        await _mediator.Send(command);
+        var response = await _mediator.Send(command);
 
-        return Ok(new { Success = true, Message = "تم إعادة تفعيل القسم بنجاح." });
+        return Ok(new { response.Success, response.Message });
     }
 
     [Authorize(Policy = "DEACTIVATE_CATEGORY")]
@@ -81,9 +69,9 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> DeactivateCategory(int id)
     {
         var command = new DeactivateCategoryCommand(id);
-        await _mediator.Send(command);
+        var response =  await _mediator.Send(command);
 
-        return Ok(new { Success = true, Message = "تم إيقاف القسم (وفروعه إن وجدت) بنجاح." });
+        return Ok(new { response.Success,response.Message });
     }
 
     [Authorize(Policy = "GET_LEAF_CATEGORIES")]
@@ -125,7 +113,7 @@ public class CategoriesController : ControllerBase
         return Ok(new { Success = true, Data = categories });
     }
 
-    [HttpGet("{id}")]
+    [HttpGet("{id:int}")]
     [Authorize(Policy = "GET_CATEGORY_BY_ID")]
     public async Task<IActionResult> GetCategoryById(int id)
     {

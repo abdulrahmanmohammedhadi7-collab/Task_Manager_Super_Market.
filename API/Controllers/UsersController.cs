@@ -33,7 +33,7 @@ namespace API.Controllers
         }
 
        // [AllowAnonymous]
-        [HttpPost()]
+        [HttpPost]
         [Authorize(Policy = "CREATE_USER")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
@@ -49,6 +49,22 @@ namespace API.Controllers
                 Message = "تم إنشاء المستخدم بنجاح"
             });
         }
+
+
+        [HttpPut("{id:int}")]
+        [Authorize(Policy = "UPDATE_USER")]
+        public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserRequest request)
+        {
+            var command = new UpdateUserCommand(id, request.Username);
+            var result = await _mediator.Send(command);
+            return Ok(new
+            {
+                Success = true,
+                Message = "تم تعديل المستخدم بنجاح",
+                Data = result
+            });
+        }
+
         [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
@@ -79,39 +95,21 @@ namespace API.Controllers
         public async Task<IActionResult> DeactivateUser(int id)
         {
             var command = new DeactivateUserCommand(id);
-            await _mediator.Send(command);
 
-            return Ok(new { Success = true, Message = "تم إيقاف المستخدم بنجاح." });
+            var response = await _mediator.Send(command);
+
+            return Ok(new {  response.Success, response.Message});
         }
 
 
      
-        [HttpPut("{id}")]
-        [Authorize(Policy = "UPDATE_USER")]
-        public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserRequest request)
-        {
-            var command = new UpdateUserCommand(id, request.Username);
-            var result = await _mediator.Send(command);
-            return Ok(new
-            {
-                Success = true,
-                Message = "تم تعديل المستخدم بنجاح",
-                Data = result
-            });
-        }
-
         [HttpPut("{id}/reactivate")]
         [Authorize(Policy = "REACTIVATE_USER")] 
         public async Task<IActionResult> ReactivateUser(int id)
         {
             var command = new ReactivateUserCommand(id);
             var result = await _mediator.Send(command);
-            return Ok(new
-            {
-                Success = true,
-                Message = "تم تفعيل المستخدم بنجاح",
-                Data = result
-            });
+            return Ok(new { result.Success, result.Message});
         }
 
         [Authorize(Policy = "ASSIGN_ROLE")]
@@ -119,8 +117,9 @@ namespace API.Controllers
         public async Task<IActionResult> AssignRole(int userId, int roleId)
         {
             var command = new AssignUserRoleCommand(userId, roleId);
-            await _mediator.Send(command);
-            return Ok(new { Success = true, Message = "تم تعيين الدور للمستخدم بنجاح." });
+            var response = await _mediator.Send(command);
+
+            return Ok(new { response.Success , response.Message, Data = response });
         }
 
         [Authorize(Policy = "REVOKE_ROLE")]
@@ -128,12 +127,13 @@ namespace API.Controllers
         public async Task<IActionResult> RevokeRole(int userId, int roleId)
         {
             var command = new RevokeUserRoleCommand(userId, roleId);
-            await _mediator.Send(command);
-            return Ok(new { Success = true, Message = "تم سحب الدور من المستخدم بنجاح." });
+            var response = await _mediator.Send(command);
+
+            return Ok(new { response.Success,response.Message, Data = response });
         }
 
 
-        [HttpGet()]
+        [HttpGet]
         [Authorize(Policy = "GET_ALL_USERS")]
         public async Task<IActionResult> GetAllUsers()
         {

@@ -8,6 +8,7 @@ using Application.Features.Products.Queries.GetActiveProductsByCategory;
 using Application.Features.Products.Queries.GetLowStockProducts;
 using Application.Features.Products.Queries.GetQuickItems;
 using Application.Features.Products.Queries.SearchProductsAdmin;
+using Application.Features.ProductUnits.Queries.GetUnitByBarcode;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -55,14 +56,14 @@ namespace API.Controllers
         }
 
 
-        [HttpDelete("{id}")] 
+        [HttpPut("{id}/deactivate")] 
         [Authorize(Policy = "DEACTIVATE_PRODUCT")]
         public async Task<IActionResult> DeactivateProduct(int id)
         {
             var command = new DeactivateProductCommand(id);
             var result = await _mediator.Send(command);
 
-            return Ok(new { Success = true, Data = result, Message = "تم إيقاف المنتج بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
 
 
@@ -73,7 +74,7 @@ namespace API.Controllers
             var command = new ReactivateProductCommand(id);
             var result = await _mediator.Send(command);
 
-            return Ok(new { Success = true, Data = result });
+            return Ok(new { result.Success, Data = result,result.Message });
         }
 
         [HttpGet("category/{categoryId}/active")]
@@ -117,6 +118,15 @@ namespace API.Controllers
         {
             var result = await _mediator.Send(new GetLowStockProductsQuery());
             return Ok(new { Success = true, Data = result, Message = "تم جلب تقرير النواقص بنجاح." });
+        }
+
+
+        [HttpGet("barcode/{barcode}")]
+        [Authorize(Policy = "SEARCH_UNIT_BY_BARCODE")]
+        public async Task<IActionResult> GetUnitsByBarcode(string barcode)
+        {
+            var result = await _mediator.Send(new GetUnitByBarcodeQuery(barcode));
+            return Ok(new { Success = true, Data = result, Message = "تم العثور على المنتج بنجاح." });
         }
     }
 }

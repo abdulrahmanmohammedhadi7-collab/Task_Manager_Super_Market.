@@ -44,14 +44,14 @@ namespace API.Controllers
         public async Task<IActionResult> ReactivateCustomer(int id)
         {
             var result = await _mediator.Send(new ReactivateCustomerCommand(id));
-            return Ok(new { Success = true, Data = result, Message = "تم إعادة تفعيل العميل بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
-        [HttpDelete("{id}")]
+        [HttpPut("{id}/deactivate")]
         [Authorize(Policy = "DEACTIVATE_CUSTOMER")]
         public async Task<IActionResult> DeactivateCustomer(int id)
         {
             var result = await _mediator.Send(new DeactivateCustomerCommand(id));
-            return Ok(new { Success = true, Data = result, Message = "تم إيقاف العميل بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
 
         [HttpGet("search")]

@@ -26,7 +26,7 @@ namespace Inferastructure.Repositories
         public async Task<ProductUnitDto?> GetUnitByBarcodeDtoAsync(string barcode)
         {
             return await _dbContext.ProductUnits
-                .Where(u => u.Barcode == barcode && u.IsActive == true)
+                .Where(u => u.Barcode == barcode.Trim() && u.IsActive == true)
                 .Select(u => new ProductUnitDto
                 {
                     UnitId = u.UnitId,
@@ -75,7 +75,6 @@ namespace Inferastructure.Repositories
                             && u.UnitId != excludeUnitId);
         }
 
-       
     }
 
 }

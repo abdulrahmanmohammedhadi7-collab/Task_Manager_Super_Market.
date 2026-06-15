@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -12,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace Application.Features.Roles.Commands.AssingRolePermission
 {
-    public class AssignRolePermissionHandler : IRequestHandler<AssignRolePermissionCommand, bool>
+    public class AssignRolePermissionHandler : IRequestHandler<AssignRolePermissionCommand, ActionResponse>
     {
         private readonly IRolePermissionRepository _repo;
         private readonly ICurrentUserService _user;
@@ -26,7 +27,7 @@ namespace Application.Features.Roles.Commands.AssingRolePermission
             _permissionRepository = permissionRepository;
         }
 
-        public async Task<bool> Handle(AssignRolePermissionCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(AssignRolePermissionCommand request, CancellationToken cancellationToken)
         {
 
           if(!await _roleRepository.AnyAsync(c => c.RoleId == request.RoleId && c.IsActive))
@@ -46,8 +47,12 @@ namespace Application.Features.Roles.Commands.AssingRolePermission
                 // إذا كان مفعلاً
                 if (existingRecord.IsActive)
                 {
-                    throw new BadRequestException(
-                        "الدور مرتبط بهذا المستخدم ومفعل بالفعل.");
+                    return new ActionResponse
+                    {
+                        Success = true,
+                        WasAlreadyInRequestedState = true,
+                        Message = "الصلاحية مرتبطة ومفعله بالدور مسبقا."
+                    };
                 }
 
                 // إعادة تفعيل (Reactivate)
@@ -78,8 +83,14 @@ namespace Application.Features.Roles.Commands.AssingRolePermission
                 await _repo.AddAsync(newRecord);
 
             }
-            await _repo.SaveChangesAsync(); 
-            return true;
+            await _repo.SaveChangesAsync();
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم ربط الصلاحية بالدور بنجاح."
+            };
         }
     }
 }

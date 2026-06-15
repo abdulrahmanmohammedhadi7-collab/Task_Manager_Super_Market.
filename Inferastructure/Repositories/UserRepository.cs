@@ -17,10 +17,11 @@ namespace Inferastructure.Repositories
             return await _dbSet.FirstOrDefaultAsync(u => u.Username == username);
         }
 
-        public async Task<bool> IsUsernameUniqueAsync(string username)
+        public async Task<bool> IsUsernameUniqueAsync(string username, int? excludeUserId = null)
         {
-            
-            return !await _dbContext.Users.AsNoTracking().AnyAsync(u => u.Username == username);
+            return !await _dbContext.Users
+                .AsNoTracking()
+                .AnyAsync(u => u.Username == username && u.UserId != excludeUserId);
         }
 
     }

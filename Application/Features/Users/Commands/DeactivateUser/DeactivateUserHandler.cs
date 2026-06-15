@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Domain.Entities;
 using FluentValidation;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace Application.Features.Users.Commands.DeactivateUser;
 
-public class DeactivateUserHandler : IRequestHandler<DeactivateUserCommand, bool>
+public class DeactivateUserHandler : IRequestHandler<DeactivateUserCommand, ActionResponse>
 {
     private readonly IGenericRepository<User> _repository;
     private readonly ICurrentUserService _currentUserService;
@@ -20,24 +21,31 @@ public class DeactivateUserHandler : IRequestHandler<DeactivateUserCommand, bool
         _periodRepository = periodRepository;
     }
 
-    public async Task<bool> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
+    public async Task<ActionResponse> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
     {
         var userToDeactivate = await _repository.GetByIdAsync(request.UserIdToDeactivate);
 
         if (userToDeactivate == null)
             throw new NotFoundException(nameof(User), request.UserIdToDeactivate);
 
-            if (!userToDeactivate.IsActive)
-                throw new BadRequestException("هذا المستخدم موقوف بالفعل!");
+        if (!userToDeactivate.IsActive)
+        {
+            return new ActionResponse
+            {
+                Success = true, 
+                WasAlreadyInRequestedState = true,
+                Message = "المستخدم معطل مسبقاً." 
+            };
+        }
+
 
         if (userToDeactivate.UserId == _currentUserService.UserId)
-            throw new UnauthorizedAccessException("لا يمكنك إيقاف حسابك الخاص.");
+            throw new BadRequestException("لا يمكنك إيقاف حسابك الخاص.");
 
-            if (userToDeactivate.UserId == 1)
+        if (userToDeactivate.UserId == 1)
                 throw new BadRequestException("لا يمكن إيقاف مستخدم النظام (SYSTEM).");
 
         bool hasOpenPeriod = await _periodRepository.HasOpenPeriodForUserAsync(userToDeactivate.UserId);
-        if (hasOpenPeriod)
             if (hasOpenPeriod)
                 throw new BadRequestException("لا يمكن إيقاف هذا المستخدم لأن لديه فترة/صندوق مبيعات مفتوح. يرجى إغلاق الصندوق أولاً.");
 
@@ -53,6 +61,11 @@ public class DeactivateUserHandler : IRequestHandler<DeactivateUserCommand, bool
         await _repository.UpdateAsync(userToDeactivate);
         await _repository.SaveChangesAsync();
 
-        return true;
+        return new ActionResponse
+        {
+            Success = true,
+            WasAlreadyInRequestedState = false,
+            Message = "تم إيقاف المستخدم بنجاح." 
+        };
     }
 }

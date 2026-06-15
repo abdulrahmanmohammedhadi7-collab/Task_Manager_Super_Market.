@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -6,7 +7,7 @@ using FluentValidation;
 using MediatR;
 
 namespace Application.Features.Users.Commands.ReactivateUser;
-public class ReactivateUserCommandHandler : IRequestHandler<ReactivateUserCommand, bool>
+public class ReactivateUserCommandHandler : IRequestHandler<ReactivateUserCommand, ActionResponse>
 {
     private readonly IUserRepository _userRepository;
     private readonly ICurrentUserService _currentUserService;
@@ -17,7 +18,7 @@ public class ReactivateUserCommandHandler : IRequestHandler<ReactivateUserComman
         _currentUserService = currentUserService;
 
     }
-    public async Task<bool> Handle(ReactivateUserCommand request, CancellationToken cancellationToken)
+    public async Task<ActionResponse> Handle(ReactivateUserCommand request, CancellationToken cancellationToken)
     {
         var user = await _userRepository.GetByIdAsync(request.UserIdToReactivate);
 
@@ -26,7 +27,12 @@ public class ReactivateUserCommandHandler : IRequestHandler<ReactivateUserComman
 
         if (user.IsActive)
         {
-            throw new BadRequestException("المستخدم مفعّل بالفعل.");
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = true,
+                Message = "المستخدم مفعل مسبقاً."
+            };
         }
 
         user.IsActive = true;
@@ -41,6 +47,11 @@ public class ReactivateUserCommandHandler : IRequestHandler<ReactivateUserComman
         await _userRepository.UpdateAsync(user);
         await _userRepository.SaveChangesAsync();
 
-        return true;
+        return new ActionResponse
+        {
+            Success = true,
+            WasAlreadyInRequestedState = false,
+            Message = "تم اعادة تفعيل المستخدم بنجاح ."
+        };
     }
 }

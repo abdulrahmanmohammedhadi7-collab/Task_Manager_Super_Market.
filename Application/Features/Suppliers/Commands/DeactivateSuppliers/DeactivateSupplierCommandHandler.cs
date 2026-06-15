@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -13,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace Application.Features.Suppliers.Commands.DeactivateSuppliers
 {
-    public class DeactivateSupplierCommandHandler : IRequestHandler<DeactivateSupplierCommand, bool>
+    public class DeactivateSupplierCommandHandler : IRequestHandler<DeactivateSupplierCommand, ActionResponse>
     {
         private readonly ISupplierRepository _repository;
         private readonly IProductRepository _productRepository;
@@ -29,7 +30,7 @@ namespace Application.Features.Suppliers.Commands.DeactivateSuppliers
             _productRepository = productRepository;
         }
 
-        public async Task<bool> Handle(DeactivateSupplierCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(DeactivateSupplierCommand request, CancellationToken cancellationToken)
         {
             var supplier = await _repository.GetByIdAsync(request.SupplierId);
 
@@ -38,32 +39,36 @@ namespace Application.Features.Suppliers.Commands.DeactivateSuppliers
 
             if (!supplier.IsActive)
             {
-                throw new BadRequestException(
-                    "المورد غير نشط بالفعل ."
-                );
+
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "المورد معطل مسبقاً."
+                };
             }
 
             bool hasActiveProducts = await _productRepository.HasActiveProductsForSupplierAsync(request.SupplierId);
             if (hasActiveProducts)
-            {
-              var Failure = new ValidationFailure("IsActive","لا يمكن تعطيل المورد لارتباطه بمنتجات نشطة. قم بتعطيل المنتجات أو تغيير موردها أولاً.");
-                throw new ValidationException(new[] { Failure });
-            }
+                throw new BadRequestException("لا يمكن تعطيل المورد لارتباطه بمنتجات نشطة. قم بتعطيل المنتجات أو تغيير موردها أولاً.");
 
             if (supplier.CurrentBalanceYer != 0 || supplier.CurrentBalanceSar != 0)
-            {
-                var failure = new ValidationFailure("IsActive", "لا يمكن تعطيل هذا المورد لأن حسابه غير مُصَفَّر. يرجى تسوية الأرصدة أولاً.");
-                throw new ValidationException(new[] { failure });
-            }
+                throw new BadRequestException("لا يمكن تعطيل هذا المورد لأن حسابه غير مُصَفَّر. يرجى تسوية الأرصدة أولاً.");
 
             supplier.IsActive = false;
             supplier.DeactivatedDate = DateTime.UtcNow;
             supplier.DeactivatedByUserId = _currentUserService.UserId;
 
             await _repository.UpdateAsync(supplier);
-            await _repository.SaveChangesAsync(); 
+            await _repository.SaveChangesAsync();
 
-            return true;
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = " تم تعطيل المورد بنجاح ."
+            };
         }
     }
 }

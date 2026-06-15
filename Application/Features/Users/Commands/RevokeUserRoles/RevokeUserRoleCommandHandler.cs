@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace Application.Features.Users.Commands.RevokeUserRoles
 {
-    public class RevokeUserRoleCommandHandler : IRequestHandler<RevokeUserRoleCommand, bool>
+    public class RevokeUserRoleCommandHandler : IRequestHandler<RevokeUserRoleCommand, ActionResponse>
     {
         private readonly IUserRoleRepository _userRoleRepository;
         private readonly ICurrentUserService _currentUserService;
@@ -18,7 +19,7 @@ namespace Application.Features.Users.Commands.RevokeUserRoles
             _currentUserService = currentUserService;
         }
 
-        public async Task<bool> Handle(RevokeUserRoleCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(RevokeUserRoleCommand request, CancellationToken cancellationToken)
         {
           
             var userRole = await _userRoleRepository.GetUserRoleAsync(request.UserId, request.RoleId);
@@ -29,9 +30,12 @@ namespace Application.Features.Users.Commands.RevokeUserRoles
 
             if (!userRole.IsActive)
             {
-                throw new BadRequestException(
-                    "تم إلغاء ربط هذا الدور بالمستخدم مسبقاً."
-                );
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "تم سحب ربط هذا الدور بالمستخدم مسبقا."
+                };
             }
 
 
@@ -46,7 +50,13 @@ namespace Application.Features.Users.Commands.RevokeUserRoles
 
             await _userRoleRepository.UpdateAsync(userRole);
             await _userRoleRepository.SaveChangesAsync();
-            return true;
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم سحب ربط هذا الدور بالمستخدم بنجاح."
+            };
         }
     }
 }

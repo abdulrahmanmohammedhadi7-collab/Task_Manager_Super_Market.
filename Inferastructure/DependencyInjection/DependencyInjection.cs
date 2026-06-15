@@ -79,6 +79,7 @@ namespace Inferastructure.DependencyInjection
             services.AddScoped<ICustomerRepository, CustomerRepository>();
             services.AddScoped<IPeriodRepository, PeriodRepository>();
             services.AddScoped<ICurrencyRepository, CurrencyRepository>();
+            services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
 
             return services;
         }

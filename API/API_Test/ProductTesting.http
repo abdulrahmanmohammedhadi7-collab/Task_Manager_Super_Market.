@@ -1,0 +1,105 @@
+﻿@HostAddress = http://localhost:5270
+# قم بضبط الـ IDs هذه لتتطابق مع قاعدة بياناتك (أقسام، موردين، ضرائب)
+@CategoryId = 2
+@SupplierId = 1
+@TaxClassId = 1
+@TestBarcode = 6281001234567
+
+### ==========================================
+### 0️⃣ تسجيل الدخول للحصول على ה- Token (يجب أن يكون حساباً يملك كل صلاحيات الـ Products)
+### ==========================================
+# @name login
+POST {{HostAddress}}/api/users/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Password123"
+}
+
+### سحب التوكن
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJqdGkiOiJhZGU5OWNlNS04MjUxLTQyMzUtODg2OC1hMzYxMTg2NjYzMGYiLCJQZXJtaXNzaW9uIjpbIkFTU0lHTl9ST0xFIiwiQVNTSUdOX1JPTEVfUEVSTUlTU0lPTiIsIkNIQU5HRV9QQVNTV09SRCIsIkNSRUFURV9DQVRFR09SWSIsIkNSRUFURV9DVVNUT01FUiIsIkNSRUFURV9QRVJNSVNTSU9OIiwiQ1JFQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJDUkVBVEVfUFJPRFVDVCIsIkNSRUFURV9QUk9EVUNUX1VOSVQiLCJDUkVBVEVfUk9MRSIsIkNSRUFURV9TVVBQTElFUiIsIkNSRUFURV9VU0VSIiwiREVBQ1RJVkFURV9DQVRFR09SWSIsIkRFQUNUSVZBVEVfQ1VTVE9NRVIiLCJERUFDVElWQVRFX1BFUk1JU1NJT04iLCJERUFDVElWQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJERUFDVElWQVRFX1BST0RVQ1QiLCJERUFDVElWQVRFX1BST0RVQ1RfVU5JVCIsIkRFQUNUSVZBVEVfUk9MRSIsIkRFQUNUSVZBVEVfU1VQUExJRVIiLCJERUFDVElWQVRFX1VTRVIiLCJHRVRfQUNUSVZFX1BFUk1JU1NJT05TIiwiR0VUX0FDVElWRV9ST09UUyIsIkdFVF9BQ1RJVkVfU1VCUyIsIkdFVF9BTExfUk9MRVMiLCJHRVRfQUxMX1VTRVJTIiwiR0VUX0NBVEVHT1JZX0JZX0lEIiwiR0VUX0NBVEVHT1JZX1RSRUUiLCJHRVRfQ1VTVE9NRVJfQkFMQU5DRVMiLCJHRVRfQ1VTVE9NRVJfQllfSUQiLCJHRVRfREVBQ1RJVkFURURfQ0FURUdPUklFUyIsIkdFVF9ERUFDVElWQVRFRF9QRVJNSVNTSU9OUyIsIkdFVF9MRUFGX0NBVEVHT1JJRVMiLCJHRVRfUEVSTUlTU0lPTl9CWV9JRCIsIkdFVF9QRVJNSVNTSU9OX0dST1VQX0RFVEFJTFMiLCJHRVRfUEVSTUlTU0lPTlNfRk9SX0dST1VQIiwiR0VUX1BFUk1JU1NJT05TX0ZPUl9ST0xFIiwiR0VUX1JPTEVfQllfSUQiLCJHRVRfUk9MRVNfRk9SX1VTRVIiLCJHRVRfVVNFUl9CWV9JRCIsIk1BTkFHRV9QUk9EVUNUU19TRUFSQ0giLCJSRUFDVElWQVRFX0NBVEVHT1JZIiwiUkVBQ1RJVkFURV9DVVNUT01FUiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlJFQUNUSVZBVEVfUFJPRFVDVCIsIlJFQUNUSVZBVEVfUFJPRFVDVF9VTklUIiwiUkVBQ1RJVkFURV9ST0xFIiwiUkVBQ1RJVkFURV9TVVBQTElFUiIsIlJFQUNUSVZBVEVfVVNFUiIsIlJFVk9LRV9ST0xFIiwiUkVWT0tFX1JPTEVfUEVSTUlTU0lPTiIsIlNFQVJDSF9DVVNUT01FUlMiLCJTRUFSQ0hfVU5JVF9CWV9CQVJDT0RFIiwiVVBEQVRFX0NBVEVHT1JZIiwiVVBEQVRFX0NVU1RPTUVSIiwiVVBEQVRFX1BFUk1JU1NJT04iLCJVUERBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlVQREFURV9QUk9EVUNUIiwiVVBEQVRFX1BST0RVQ1RfVU5JVCIsIlVQREFURV9ST0xFIiwiVVBEQVRFX1NVUFBMSUVSIiwiVVBEQVRFX1VTRVIiLCJWSUVXX0FDVElWRV9QUk9EVUNUX0JZX0NBVEVHT1JZIiwiVklFV19MT1dfU1RPQ0siLCJWSUVXX1BFUk1JU1NJT05fR1JPVVBTIiwiVklFV19QUk9EVUNUX1VOSVRTIiwiVklFV19RVUlDS19JVEVNUyIsIlZJRVdfUk9MRVNfRk9SX1BFUk1JU1NJT04iLCJWSUVXX1NVUFBMSUVSX0JBTEFOQ0VTIiwiVklFV19TVVBQTElFUl9CWV9JRCIsIlZJRVdfU1VQUExJRVJTIiwiVklFV19VU0VSU19JTl9ST0xFIl0sImV4cCI6MTc4MTQyMjkwMSwiaXNzIjoiU3VwZXJNYXJrZXRBcGkiLCJhdWQiOiJTdXBlck1hcmtldEFuZHJvaWRDbGllbnQifQ.0gZwwo3PGuDhox9A5nDNxA91YU1JYpaT0FkrYpBno5M
+
+
+
+### ==========================================
+### 1️⃣ إنشاء منتج جديد (Create Product)
+### ==========================================
+# @name createProduct
+POST {{HostAddress}}/api/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "حليب دانو 1 لتر",
+  "categoryId": {{CategoryId}},
+  "supplierId": {{SupplierId}},
+  "taxClassId": {{TaxClassId}},
+  "minStockLevel": 50,
+  "imagePath": "/images/products/almarai_milk.png",
+  "isReturnable": true,
+  "isQuickItem": true
+}
+
+### سحب ID المنتج الجديد لاستخدامه في الخطوات القادمة
+@NewProductId = 1
+
+### ==========================================
+### 2️⃣ تعديل بيانات المنتج (Update Product)
+### ==========================================
+PUT {{HostAddress}}/api/products/{{NewProductId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "حليب المراعي 2 لتر",
+  "categoryId": {{CategoryId}},
+  "supplierId": {{SupplierId}},
+  "taxClassId": {{TaxClassId}},
+  "minStockLevel": 100,
+  "imagePath": "/images/products/almarai_milk_2l.png",
+  "isReturnable": false,
+  "isQuickItem": true
+}
+
+### ==========================================
+### 3️⃣ إيقاف المنتج (Deactivate Product - Soft Delete)
+### (تذكر: سيفشل אם كان للمنتج رصيد במخزن!)
+### ==========================================
+PUT {{HostAddress}}/api/products/{{NewProductId}}/deactivate
+Authorization: Bearer {{token}}
+
+### ==========================================
+### 4️⃣ إعادة تفعيل المنتج (Reactivate Product)
+### ==========================================
+PUT {{HostAddress}}/api/products/{{NewProductId}}/reactivate
+Authorization: Bearer {{token}}
+
+### ==========================================
+### 5️⃣ جلب المنتجات السريعة (Quick Items)
+### ==========================================
+GET {{HostAddress}}/api/products/quick-items
+Authorization: Bearer {{token}}
+
+### ==========================================
+### 6️⃣ جلب المنتجات النشطة داخل قسم معين (לكاشير)
+### ==========================================
+GET {{HostAddress}}/api/products/category/{{CategoryId}}/active
+Authorization: Bearer {{token}}
+
+### ==========================================
+### 7️⃣ البحث الشامل للمدراء (Search Admin with Pagination)
+### ==========================================
+GET {{HostAddress}}/api/products/search?searchTerm=حليب&pageNumber=1&pageSize=10
+Authorization: Bearer {{token}}
+
+### ==========================================
+### 8️⃣ جلب تقرير النواقص (Low Stock Products)
+### ==========================================
+GET {{HostAddress}}/api/products/low-stock
+Authorization: Bearer {{token}}
+
+
+### 9️⃣ البحث بـ الباركود (Get Unit By Barcode)
+GET {{HostAddress}}/api/products/barcode/{{TestBarcode}}
+Authorization: Bearer {{token}}

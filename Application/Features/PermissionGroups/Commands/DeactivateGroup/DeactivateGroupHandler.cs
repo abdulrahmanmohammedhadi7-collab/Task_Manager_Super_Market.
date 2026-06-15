@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -12,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace Application.Features.PermissionGroups.Commands.DeactivateGroup
 {
-    public class DeactivateGroupHandler : IRequestHandler<DeactivateGroupCommand, bool>
+    public class DeactivateGroupHandler : IRequestHandler<DeactivateGroupCommand, ActionResponse>
     {
         private readonly IPermissionGroupRepository _repo;
         private readonly IPermissionRepository _permissionRepository;
@@ -23,15 +24,22 @@ namespace Application.Features.PermissionGroups.Commands.DeactivateGroup
             _permissionRepository = permissionRepository;
         }
 
-        public async Task<bool> Handle(DeactivateGroupCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(DeactivateGroupCommand request, CancellationToken cancellationToken)
         {
             var Permission_Group = await _repo.GetByIdAsync(request.GroupId);
 
             if (Permission_Group == null)
                 throw new NotFoundException(nameof(PermissionGroup), request.GroupId);
 
-            if (!Permission_Group.IsActive) 
-                return true;
+            if (!Permission_Group.IsActive)
+            {
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "مجموعة الصلاحيات معطلة مسبقا"
+                };
+            }
 
             bool hasActivePermissions = await _permissionRepository.HasActivePermissionsInGroupAsync(request.GroupId);
 
@@ -49,7 +57,13 @@ namespace Application.Features.PermissionGroups.Commands.DeactivateGroup
 
             await _repo.UpdateAsync(Permission_Group);
             await _repo.SaveChangesAsync();
-            return true;
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم تعطيل مجموعة الصلاحيات بنجاح."
+            };
         }
     }
 }

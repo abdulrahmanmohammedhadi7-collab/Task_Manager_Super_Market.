@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -13,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace Application.Features.Permissions.Commands.DeactivatePermission
 {
-    public class DeactivatePermissionHandler : IRequestHandler<DeactivatePermissionCommand, bool>
+    public class DeactivatePermissionHandler : IRequestHandler<DeactivatePermissionCommand, ActionResponse>
     {
         private readonly IPermissionRepository _repo;
         private readonly IRolePermissionRepository _rolePermissionRepository;
@@ -26,15 +27,23 @@ namespace Application.Features.Permissions.Commands.DeactivatePermission
             _rolePermissionRepository = rolePermission;
         }
 
-        public async Task<bool> Handle(DeactivatePermissionCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(DeactivatePermissionCommand request, CancellationToken cancellationToken)
         {
             var permission = await _repo.GetByIdAsync(request.PermissionId); 
 
             if (permission == null)
                 throw new NotFoundException(nameof(Permission), request.PermissionId);
 
-            if (!permission.IsActive) 
-                return true;
+            if (!permission.IsActive)
+            {
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "الصلاحية معطلة مسبقا."
+                };
+
+            }
 
 
             bool isInUse = await _rolePermissionRepository.IsPermissionInUseAsync(request.PermissionId);
@@ -53,8 +62,15 @@ namespace Application.Features.Permissions.Commands.DeactivatePermission
             permission.UserModified = _user.UserId;
 
             await _repo.UpdateAsync(permission);
-            await _repo.SaveChangesAsync(); 
-            return true;
+            await _repo.SaveChangesAsync();
+
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم تعطيل الصلاحية بنجاح."
+            };
         }
     }
 }

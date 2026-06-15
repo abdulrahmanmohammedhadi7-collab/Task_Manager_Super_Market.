@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -8,7 +9,7 @@ using MediatR;
 
 namespace Application.Features.Roles.Commands.DeactivateRole;
 
-public class DeactivateRoleHandler : IRequestHandler<DeactivateRoleCommand, bool>
+public class DeactivateRoleHandler : IRequestHandler<DeactivateRoleCommand, ActionResponse>
 {
     private readonly IGenericRepository<Role> _repository;
     private readonly IUserRoleRepository _userRoleRepository; 
@@ -22,7 +23,7 @@ public class DeactivateRoleHandler : IRequestHandler<DeactivateRoleCommand, bool
         _currentUserService = currentUserService;
     }
 
-    public async Task<bool> Handle(DeactivateRoleCommand request, CancellationToken cancellationToken)
+    public async Task<ActionResponse> Handle(DeactivateRoleCommand request, CancellationToken cancellationToken)
     {
         var role = await _repository.GetByIdAsync(request.RoleId);
         
@@ -31,9 +32,13 @@ public class DeactivateRoleHandler : IRequestHandler<DeactivateRoleCommand, bool
 
         if (!role.IsActive)
         {
-            throw new BadRequestException(
-                "الدور غير نشط بالفعل ."
-            );
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = true,
+                Message = "تم تعطيل الدور مسبقا."
+            };
+
         }
 
         //مستقبلا اذا اضفت دور المدير تمنع ان يتم سحب الدور حقه
@@ -55,6 +60,13 @@ public class DeactivateRoleHandler : IRequestHandler<DeactivateRoleCommand, bool
         await _repository.UpdateAsync(role);
         await _repository.SaveChangesAsync();
 
-        return true;
+
+        return new ActionResponse
+        {
+            Success = true,
+            WasAlreadyInRequestedState = false,
+            Message = "تم تعطيل الدور بنجاح."
+        };
+
     }
 }

@@ -15,7 +15,7 @@ public partial class Currency
 
     public bool IsActive { get; set; }
 
-    public bool? IsBase { get; set; }
+    public bool IsBase { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

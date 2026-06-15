@@ -1,3 +1,4 @@
-﻿using MediatR;
+﻿using Application.DTOs;
+using MediatR;
 namespace Application.Features.Roles.Commands.AssingRolePermission;
-public record AssignRolePermissionCommand(int RoleId, int PermissionId) : IRequest<bool>;
+public record AssignRolePermissionCommand(int RoleId, int PermissionId) : IRequest<ActionResponse>;

@@ -1,14 +1,15 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
-using MediatR;
 using Domain.Entities;
 using FluentValidation;
 using FluentValidation.Results;
+using MediatR;
 
 namespace Application.Features.Products.Commands.DeactivateProducts
 {
-    public class DeactivateProductCommandHandler : IRequestHandler<DeactivateProductCommand, bool>
+    public class DeactivateProductCommandHandler : IRequestHandler<DeactivateProductCommand, ActionResponse>
     {
         private readonly IProductRepository _productRepo;
         private readonly IInventoryBalanceRepository _inventoryRepo;
@@ -26,7 +27,7 @@ namespace Application.Features.Products.Commands.DeactivateProducts
             _productUnitRepo = productUnitRepository;
         }
 
-        public async Task<bool> Handle(DeactivateProductCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(DeactivateProductCommand request, CancellationToken cancellationToken)
         {
 
             var product = await _productRepo.GetByIdAsync(request.ProductId);
@@ -36,7 +37,12 @@ namespace Application.Features.Products.Commands.DeactivateProducts
 
             if (!product.IsActive)
             {
-                throw new BadRequestException("لا يمكن تنفيذ العملية لأن المنتج غير نشط بالفعل." );
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "المنتج معطل مسبقا ."
+                };
             }
 
             bool hasBalance = await _inventoryRepo.HasPositiveBalanceAsync(request.ProductId);
@@ -73,7 +79,12 @@ namespace Application.Features.Products.Commands.DeactivateProducts
 
             await _productRepo.SaveChangesAsync();
 
-            return true;
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم تعطيل المنتج بنجاح ."
+            };
         }
     }
 }

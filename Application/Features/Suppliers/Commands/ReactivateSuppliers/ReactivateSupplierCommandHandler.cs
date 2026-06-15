@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
@@ -11,7 +12,7 @@ using System.Threading.Tasks;
 namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
 {
 
-    public class ReactivateSupplierCommandHandler : IRequestHandler<ReactivateSupplierCommand, bool>
+    public class ReactivateSupplierCommandHandler : IRequestHandler<ReactivateSupplierCommand, ActionResponse>
     {
         private readonly ISupplierRepository _repository;
         private readonly ICurrentUserService _currentUserService;
@@ -24,7 +25,7 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
             _currentUserService = currentUserService;
         }
 
-        public async Task<bool> Handle(ReactivateSupplierCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(ReactivateSupplierCommand request, CancellationToken cancellationToken)
         {
             var supplier = await _repository.GetByIdAsync(request.SupplierId);
 
@@ -33,9 +34,13 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
 
             if (supplier.IsActive)
             {
-                throw new BadRequestException(
-                    "المورد مفعّل بالفعل."
-                );
+
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "المورد مفعل مسبقاً."
+                };
             }
 
             supplier.IsActive = true;
@@ -49,7 +54,14 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
             await _repository.UpdateAsync(supplier);
             await _repository.SaveChangesAsync();
 
-            return true;
+
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم اعادة تفعيل المورد بنجاح"
+            };
         }
     }
 }

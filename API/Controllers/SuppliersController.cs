@@ -33,12 +33,12 @@ public class SuppliersController : ControllerBase
         return Ok(new { Success = true, Data = result, Message = "تم تعديل المورد بنجاح." });
     }
 
-    [HttpDelete("{id}")]
+    [HttpPut("{id}/deactivate")]
     [Authorize(Policy = "DEACTIVATE_SUPPLIER")]
     public async Task<IActionResult> DeactivateSupplier(int id)
     {
-        var result = await _mediator.Send(new DeactivateSupplierCommand(id));
-        return Ok(new { Success = true, Data = result, Message = "تم إيقاف المورد بنجاح." });
+        var response = await _mediator.Send(new DeactivateSupplierCommand(id));
+        return Ok(new { response.Success, response.Message });
     }
 
     [HttpPut("{id}/reactivate")]
@@ -46,9 +46,9 @@ public class SuppliersController : ControllerBase
     public async Task<IActionResult> ReactivateSupplier(int id)
     {
         var command = new ReactivateSupplierCommand(id);
-        await _mediator.Send(command);
+       var response = await _mediator.Send(command);
 
-        return Ok(new { Success = true, Data = "تم إعادة تفعيل المورد بنجاح." });
+        return Ok(new { response.Success, response.Message });
     }
 
 
@@ -74,7 +74,7 @@ public class SuppliersController : ControllerBase
     }
 
 
-    [HttpGet("{id}")]
+    [HttpGet("{id:int}")]
     [Authorize(Policy = "VIEW_SUPPLIER_BY_ID")]
     public async Task<IActionResult> GetById(int id)
     {

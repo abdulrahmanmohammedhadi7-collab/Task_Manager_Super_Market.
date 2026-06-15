@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -9,7 +10,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Application.Features.Categories.Commands.DeactivateCategory;
 
-public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryCommand, bool>
+public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryCommand, ActionResponse>
 {
     private readonly ICategoryRepository _repository;
     private readonly ICurrentUserService _currentUserService;
@@ -21,7 +22,7 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
         _currentUserService = currentUserService;
         _productRepository = productRepository;
     }
-    public async Task<bool> Handle(DeactivateCategoryCommand request, CancellationToken cancellationToken)
+    public async Task<ActionResponse> Handle(DeactivateCategoryCommand request, CancellationToken cancellationToken)
     {
         var category = await _repository.GetByIdAsync(request.CategoryId);
 
@@ -29,7 +30,15 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
             throw new NotFoundException(nameof(Category), request.CategoryId);
 
         if (!category.IsActive)
-            return true;
+        {
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = true,
+                Message = "القسم معطل مسبقا"
+            };
+        }
 
         // 🌟 1. نجلب كل شجرة هذا القسم هو وأبناؤه وأحفاده
         var allTreeIds = await _repository.GetAllDescendantCategoryIdsAsync(request.CategoryId);
@@ -75,6 +84,12 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
         await _repository.UpdateAsync(category);
         await _repository.SaveChangesAsync();
 
-        return true;
+
+        return new ActionResponse
+        {
+            Success = true,
+            WasAlreadyInRequestedState = false,
+            Message = "تم تعطيل القسم مع فروعه ان وجدت بنجاح"
+        };
     }
 }

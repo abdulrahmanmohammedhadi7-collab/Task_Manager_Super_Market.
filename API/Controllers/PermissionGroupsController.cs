@@ -1,10 +1,11 @@
 ﻿using API._ٌRequests;
-using Application.Features.PermissionGroups.Commands.ReactivateGroup;
-using Application.Features.PermissionGroups.Commands.DeactivateGroup;
 using Application.Features.PermissionGroups.Commands.CreateGroups;
+using Application.Features.PermissionGroups.Commands.DeactivateGroup;
+using Application.Features.PermissionGroups.Commands.ReactivateGroup;
 using Application.Features.PermissionGroups.Commands.UpdateGroup;
-using Application.Features.PermissionGroups.Queries.GetPermissionGroups;
 using Application.Features.PermissionGroups.Queries.GetDetails;
+using Application.Features.PermissionGroups.Queries.GetPermissionGroups;
+using Application.Features.Permissions.Queries.GetPermissionsByGroupId;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,7 +42,7 @@ namespace API.Controllers
         public async Task<IActionResult> Deactivate(int id)
         {
             var result = await _mediator.Send(new DeactivateGroupCommand(id));
-            return Ok(new { Success = true, Data = result, Message = "تم إيقاف المجموعة بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
 
         [HttpPut("{id}/reactivate")]
@@ -51,7 +52,7 @@ namespace API.Controllers
             var command = new ReactivateGroupCommand(id);
             var result = await _mediator.Send(command);
 
-            return Ok(new { Success = true, Data = result, Message = "تم إعادة تفعيل المجموعة بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
 
         [HttpGet]
@@ -75,5 +76,15 @@ namespace API.Controllers
             return Ok(new { Success = true, Data = result });
         }
 
+
+        [HttpGet("group/{groupId}")]
+        [Authorize(Policy = "GET_PERMISSIONS_FOR_GROUP")]
+        public async Task<IActionResult> GetPermissionsForGroup(int groupId)
+        {
+            var query = new GetPermissionsByGroupIdQuery(groupId);
+            var result = await _mediator.Send(query);
+
+            return Ok(new { Success = true, Data = result, Message = "تم جلب الصلاحيات التابعة للمجموعة بنجاح." });
+        }
     }
 }

@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -13,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace Application.Features.ProductUnits.Commands.RaactiveProductUnit
 {
-    public class ReactivateProductUnitHandler : IRequestHandler<ReactivateProductUnitCommand, bool>
+    public class ReactivateProductUnitHandler : IRequestHandler<ReactivateProductUnitCommand, ActionResponse>
     {
         private readonly IProductUnitRepository _ProductUnitRepo;
         private readonly IProductRepository _Productrepo;
@@ -27,7 +28,7 @@ namespace Application.Features.ProductUnits.Commands.RaactiveProductUnit
             _currencyRepository = currencyRepository;
         }
 
-        public async Task<bool> Handle(ReactivateProductUnitCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(ReactivateProductUnitCommand request, CancellationToken cancellationToken)
         {
             var unit = await _ProductUnitRepo.GetByIdAsync(request.UnitId);
 
@@ -36,7 +37,13 @@ namespace Application.Features.ProductUnits.Commands.RaactiveProductUnit
 
             if (unit.IsActive)
             {
-                throw new BadRequestException("الوحدة مفعّلة بالفعل." );
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "وحدة المنتج مفعلة مسبقا."
+                };
+
             }
 
             if (!await _Productrepo.AnyAsync(c => c.ProductId == unit.ProductId && c.IsActive))
@@ -55,7 +62,13 @@ namespace Application.Features.ProductUnits.Commands.RaactiveProductUnit
             await _ProductUnitRepo.UpdateAsync(unit);
             await _ProductUnitRepo.SaveChangesAsync();
 
-            return true;
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم اعادة تفعيل وحدة المنتج."
+            };
+
         }
     }
 }

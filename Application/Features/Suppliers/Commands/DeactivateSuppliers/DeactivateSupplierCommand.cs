@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using Application.DTOs;
+using MediatR;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,5 +8,5 @@ using System.Threading.Tasks;
 
 namespace Application.Features.Suppliers.Commands.DeactivateSuppliers
 {
-    public record DeactivateSupplierCommand(int SupplierId) : IRequest<bool>;
+    public record DeactivateSupplierCommand(int SupplierId) : IRequest<ActionResponse>;
 }

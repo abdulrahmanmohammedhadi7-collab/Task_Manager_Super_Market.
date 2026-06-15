@@ -1,3 +1,4 @@
-﻿using MediatR;
+﻿using Application.DTOs;
+using MediatR;
 namespace Application.Features.PermissionGroups.Commands.DeactivateGroup;
-public record DeactivateGroupCommand(int GroupId) : IRequest<bool>;
+public record DeactivateGroupCommand(int GroupId) : IRequest<ActionResponse>;

@@ -9,5 +9,10 @@ namespace Application.Interfaces
 {
     public interface ICurrencyRepository : IGenericRepository<Currency>
     {
+
+        Task<bool> IsCodeUniqueAsync(string code, int? excludeId = null);
+
+        Task<bool> IsNameUniqueAsync(string name, int? excludeId = null);
+
     }
 }

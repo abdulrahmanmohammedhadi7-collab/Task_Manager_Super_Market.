@@ -15,5 +15,6 @@ namespace Application.Interfaces
         Task<ProductUnitDto?> GetUnitByBarcodeDtoAsync(string barcode);
         Task<bool> IsUnitNameUniqueForProductAsync(int productId, string unitName, int? excludeUnitId = null);
         Task<IReadOnlyList<ProductUnit>> GetUnitsByProductIdAndStatusToUpdateAsync(int productId,bool IsActive);
+
     }
 }

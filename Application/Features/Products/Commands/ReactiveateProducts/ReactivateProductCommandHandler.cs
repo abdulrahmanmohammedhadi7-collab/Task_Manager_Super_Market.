@@ -47,7 +47,12 @@ namespace Application.Features.Products.Commands.ReactiveateProducts
 
             if (product.IsActive)
             {
-                throw new BadRequestException( "المنتج مفعّل مسبقاً." );
+                return new ReactivateProductResponse
+                {
+                    Success = true,
+                    Message = "المنتج مفعل مسبقا",
+                    HasWarning =false
+                };
             }
             // 🌟 القاعدة المنطقية (Business Rule): هل القسم الخاص به مفعل؟
             bool isCategoryActive = await _categoryRepo.AnyAsync(c => c.CategoryId == product.CategoryId && c.IsActive);

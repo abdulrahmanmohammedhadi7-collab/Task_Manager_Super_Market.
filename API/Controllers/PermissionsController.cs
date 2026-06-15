@@ -6,7 +6,6 @@ using Application.Features.Permissions.Commands.UpdatePermission;
 using Application.Features.Permissions.Queries.GetActivePermissions;
 using Application.Features.Permissions.Queries.GetDeactivePermissions;
 using Application.Features.Permissions.Queries.GetPermissionById;
-using Application.Features.Permissions.Queries.GetPermissionsByGroupId;
 using Application.Features.Permissions.Queries.GetRolesForPermission;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -45,13 +44,13 @@ namespace API.Controllers
         }
 
 
-        [HttpDelete("{id}")]
+        [HttpPut("{id}/deactivate")]
         [Authorize(Policy = "DEACTIVATE_PERMISSION")]
 
         public async Task<IActionResult> Deactivate(int id)
         {
             var result = await _mediator.Send(new DeactivatePermissionCommand(id));
-            return Ok(new { Success = true, Data = result, Message = "تم إيقاف الصلاحية بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
 
         [HttpPut("{id}/reactivate")]
@@ -60,7 +59,7 @@ namespace API.Controllers
         public async Task<IActionResult> Reactivate(int id)
         {
             var result = await _mediator.Send(new ReactivatePermissionCommand(id));
-            return Ok(new { Success = true, Data = result, Message = "تم إعادة تفعيل الصلاحية بنجاح." });
+            return Ok(new { result.Success, result.Message });
         }
 
 
@@ -74,7 +73,7 @@ namespace API.Controllers
         }
 
 
-        [HttpGet("deactive")]
+        [HttpGet("deactivated")]
         [Authorize(Policy = "GET_DEACTIVATED_PERMISSIONS")]
 
         public async Task<IActionResult> GetDeactivePermission()
@@ -92,16 +91,6 @@ namespace API.Controllers
             return Ok(new { Success = true, Data = result, Message = "تم جلب تفاصيل الصلاحية بنجاح." });
         }
 
-
-        [HttpGet("group/{groupId}")]
-        [Authorize(Policy = "GET_PERMISSIONS_FOR_GROUP")]
-        public async Task<IActionResult> GetPermissionsForGroup(int groupId)
-        {
-            var query = new GetPermissionsByGroupIdQuery(groupId);
-            var result = await _mediator.Send(query);
-
-            return Ok(new { Success = true, Data = result, Message = "تم جلب الصلاحيات التابعة للمجموعة بنجاح." });
-        }
 
         [HttpGet("{permissionId}/roles")] 
         [Authorize(Policy = "VIEW_ROLES_FOR_PERMISSION")] 

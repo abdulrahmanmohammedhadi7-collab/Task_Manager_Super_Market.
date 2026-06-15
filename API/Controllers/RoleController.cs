@@ -27,7 +27,7 @@ namespace API.Controllers
             _mediator = mediator;
         }
 
-        [HttpPost()]
+        [HttpPost]
         [Authorize(Policy = "CREATE_ROLE")]
 
         public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request)
@@ -63,9 +63,9 @@ namespace API.Controllers
         public async Task<IActionResult> DeactivateRole(int id)
         {
             var command = new DeactivateRoleCommand(id);
-            await _mediator.Send(command);
+            var response = await _mediator.Send(command);
 
-            return Ok(new { Success = true, Message = "تم إيقاف الدور بنجاح." });
+            return Ok(new { response.Success, response.Message});
         }
 
         [HttpPut("{id}/reactivate")]
@@ -74,9 +74,9 @@ namespace API.Controllers
         public async Task<IActionResult> ReactivateRole(int id)
         {
             var command = new ReactivateRoleCommand(id);
-            await _mediator.Send(command);
+            var response = await _mediator.Send(command);
 
-            return Ok(new { Success = true, Message = "تم إعادة تفعيل الدور بنجاح." });
+            return Ok(new{ response.Success,response.Message });
         }
 
         [Authorize(Policy = "ASSIGN_ROLE_PERMISSION")]
@@ -84,7 +84,7 @@ namespace API.Controllers
         public async Task<IActionResult> AssignPermission(int roleId, int PermissionId)
         {
             var result = await _mediator.Send(new AssignRolePermissionCommand(roleId, PermissionId));
-            return Ok(new { Success = true, Data = result, Message = "تم منح الصلاحية للدور بنجاح." });
+            return Ok(new { result.Success, Data = result, result.Message });
         }
 
         [Authorize(Policy = "REVOKE_ROLE_PERMISSION")]
@@ -92,7 +92,7 @@ namespace API.Controllers
         public async Task<IActionResult> RevokeRolePermission(int roleId, int permissionId)
         {
             var result = await _mediator.Send(new RevokeRolePermissionCommand(roleId, permissionId));
-            return Ok(new { Success = true, Data = result, Message = "تم سحب الصلاحية من الدور بنجاح." });
+            return Ok(new { result.Success, Data = result, result.Message});
         }
 
 

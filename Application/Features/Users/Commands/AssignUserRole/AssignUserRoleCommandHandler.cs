@@ -1,13 +1,14 @@
-﻿using Application.Interfaces;
+﻿using Application.DTOs;
+using Application.Exceptions;
+using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
 using MediatR;
-using Application.Exceptions;
 
 
 namespace Application.Features.Users.Commands.AssignUserRole
 {
-    public class AssignUserRoleCommandHandler : IRequestHandler<AssignUserRoleCommand, bool>
+    public class AssignUserRoleCommandHandler : IRequestHandler<AssignUserRoleCommand, ActionResponse>
     {
         private readonly IUserRoleRepository _userRoleRepository;
         private readonly ICurrentUserService _currentUserService;
@@ -23,7 +24,7 @@ namespace Application.Features.Users.Commands.AssignUserRole
         }
 
 
-        public async Task<bool> Handle(AssignUserRoleCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(AssignUserRoleCommand request, CancellationToken cancellationToken)
         {
             // 1. فحص المستخدم والدور
             if (!await _userRepository.AnyAsync(c => c.UserId == request.UserId && c.IsActive))
@@ -41,9 +42,12 @@ namespace Application.Features.Users.Commands.AssignUserRole
             {
                 if (userRole.IsActive)
                 {
-                    throw new BadRequestException(
-                        "الدور مرتبط بالمستخدم ومفعل بالفعل."
-                    );
+                    return new ActionResponse
+                    {
+                        Success = true,
+                        WasAlreadyInRequestedState = true,
+                        Message = "الدور مرتبط بالمستخدم ومفعل بالفعل."
+                    };
                 }
 
                 // إعادة التفعيل (Soft Undelete)
@@ -71,7 +75,15 @@ namespace Application.Features.Users.Commands.AssignUserRole
             }
 
             await _userRoleRepository.SaveChangesAsync();
-            return true;
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم ربط الدور بالمستخدم بنجاح"
+
+            };
+
         }
     }
 }

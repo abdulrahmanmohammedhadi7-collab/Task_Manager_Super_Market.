@@ -1,0 +1,83 @@
+﻿@HostAddress = http://localhost:5270
+
+### ==========================================
+### 0️⃣ تسجيل الدخول للحصول על ה- Token
+### ==========================================
+# @name login
+POST {{HostAddress}}/api/users/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Password123"
+}
+
+### سحب ה- Token
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJqdGkiOiI5OTM1MTY2YS1jODBmLTQzNWEtOGM1ZS1lNzk5NWFjNzhjYzgiLCJQZXJtaXNzaW9uIjpbIkFTU0lHTl9ST0xFIiwiQVNTSUdOX1JPTEVfUEVSTUlTU0lPTiIsIkNIQU5HRV9QQVNTV09SRCIsIkNSRUFURV9DQVRFR09SWSIsIkNSRUFURV9DVVNUT01FUiIsIkNSRUFURV9QRVJNSVNTSU9OIiwiQ1JFQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJDUkVBVEVfUFJPRFVDVCIsIkNSRUFURV9QUk9EVUNUX1VOSVQiLCJDUkVBVEVfUk9MRSIsIkNSRUFURV9TVVBQTElFUiIsIkNSRUFURV9VU0VSIiwiREVBQ1RJVkFURV9DQVRFR09SWSIsIkRFQUNUSVZBVEVfQ1VTVE9NRVIiLCJERUFDVElWQVRFX1BFUk1JU1NJT04iLCJERUFDVElWQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJERUFDVElWQVRFX1BST0RVQ1QiLCJERUFDVElWQVRFX1BST0RVQ1RfVU5JVCIsIkRFQUNUSVZBVEVfUk9MRSIsIkRFQUNUSVZBVEVfU1VQUExJRVIiLCJERUFDVElWQVRFX1VTRVIiLCJHRVRfQUNUSVZFX1BFUk1JU1NJT05TIiwiR0VUX0FDVElWRV9ST09UUyIsIkdFVF9BQ1RJVkVfU1VCUyIsIkdFVF9BTExfUk9MRVMiLCJHRVRfQUxMX1VTRVJTIiwiR0VUX0NBVEVHT1JZX0JZX0lEIiwiR0VUX0NBVEVHT1JZX1RSRUUiLCJHRVRfQ1VTVE9NRVJfQkFMQU5DRVMiLCJHRVRfQ1VTVE9NRVJfQllfSUQiLCJHRVRfREVBQ1RJVkFURURfQ0FURUdPUklFUyIsIkdFVF9ERUFDVElWQVRFRF9QRVJNSVNTSU9OUyIsIkdFVF9MRUFGX0NBVEVHT1JJRVMiLCJHRVRfUEVSTUlTU0lPTl9CWV9JRCIsIkdFVF9QRVJNSVNTSU9OX0dST1VQX0RFVEFJTFMiLCJHRVRfUEVSTUlTU0lPTlNfRk9SX0dST1VQIiwiR0VUX1BFUk1JU1NJT05TX0ZPUl9ST0xFIiwiR0VUX1JPTEVfQllfSUQiLCJHRVRfUk9MRVNfRk9SX1VTRVIiLCJHRVRfVVNFUl9CWV9JRCIsIk1BTkFHRV9QUk9EVUNUU19TRUFSQ0giLCJSRUFDVElWQVRFX0NBVEVHT1JZIiwiUkVBQ1RJVkFURV9DVVNUT01FUiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlJFQUNUSVZBVEVfUFJPRFVDVCIsIlJFQUNUSVZBVEVfUFJPRFVDVF9VTklUIiwiUkVBQ1RJVkFURV9ST0xFIiwiUkVBQ1RJVkFURV9TVVBQTElFUiIsIlJFQUNUSVZBVEVfVVNFUiIsIlJFVk9LRV9ST0xFIiwiUkVWT0tFX1JPTEVfUEVSTUlTU0lPTiIsIlNFQVJDSF9DVVNUT01FUlMiLCJTRUFSQ0hfVU5JVF9CWV9CQVJDT0RFIiwiVVBEQVRFX0NBVEVHT1JZIiwiVVBEQVRFX0NVU1RPTUVSIiwiVVBEQVRFX1BFUk1JU1NJT04iLCJVUERBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlVQREFURV9QUk9EVUNUIiwiVVBEQVRFX1BST0RVQ1RfVU5JVCIsIlVQREFURV9ST0xFIiwiVVBEQVRFX1NVUFBMSUVSIiwiVVBEQVRFX1VTRVIiLCJWSUVXX0FDVElWRV9QUk9EVUNUX0JZX0NBVEVHT1JZIiwiVklFV19MT1dfU1RPQ0siLCJWSUVXX1BFUk1JU1NJT05fR1JPVVBTIiwiVklFV19QUk9EVUNUX1VOSVRTIiwiVklFV19RVUlDS19JVEVNUyIsIlZJRVdfUk9MRVNfRk9SX1BFUk1JU1NJT04iLCJWSUVXX1NVUFBMSUVSX0JBTEFOQ0VTIiwiVklFV19TVVBQTElFUl9CWV9JRCIsIlZJRVdfU1VQUExJRVJTIiwiVklFV19VU0VSU19JTl9ST0xFIl0sImV4cCI6MTc4MTQzMDI0NSwiaXNzIjoiU3VwZXJNYXJrZXRBcGkiLCJhdWQiOiJTdXBlck1hcmtldEFuZHJvaWRDbGllbnQifQ.5yyEdAYVRgRZF4BLZ0uS40sxVHqQXnibbiexLXHTq1I
+
+
+
+### ==========================================
+### 1️⃣ إنشاء مجموعة صلاحيات (Create Group)
+### ==========================================
+# @name createGroup
+POST {{HostAddress}}/api/Permissiongroups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "groupName": "Order_Management",
+  "displayOrder": 12
+}
+
+### سحب ה- ID למجموعة الجديدة
+@NewGroupId = 15
+
+
+### ==========================================
+### 2️⃣ تعديل المجموعة (Update Group)
+### ==========================================
+PUT {{HostAddress}}/api/permissiongroups/{{NewGroupId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "groupName": "Order Management",
+   "displayOrder": 12
+}
+
+
+### ==========================================
+##3️⃣ جلب كل المجموعات (يجب أن تظهر المجموعة هنا)
+### ==========================================
+GET {{HostAddress}}/api/Permissiongroups
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 4️⃣ إيقاف المجموعة (Deactivate)
+### (ملاحظة: سيفشل إذا كان بداخلها صلاحيات نشطة، כما برمجنا سابقاً!)
+### ==========================================
+PUT {{HostAddress}}/api/PermissionGroups/{{NewGroupId}}/deactivate
+Authorization: Bearer {{token}}
+
+
+
+### ==========================================
+### 7️⃣ إعادة تفعيل المجموعة (Reactivate)
+### ==========================================
+PUT {{HostAddress}}/api/permissiongroups/{{NewGroupId}}/reactivate
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 8️⃣ جلب التفاصيل الكاملة للمجموعة
+### ==========================================
+GET {{HostAddress}}/api/permissiongroups/{{NewGroupId}}
+Authorization: Bearer {{token}}
+
+### ==========================================
+### 8️⃣ جلب الصلاحيات التابعة لمجموعة معينة (Get Permissions For Group)
+### ==========================================
+GET {{HostAddress}}/api/permissiongroups/group/{{NewGroupId}}
+Authorization: Bearer {{token}}

@@ -1,4 +1,5 @@
-﻿using Application.Exceptions;
+﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
@@ -7,7 +8,7 @@ using MediatR;
 
 namespace Application.Features.PermissionGroups.Commands.ReactivateGroup
 {
-    public class ReactivateGroupHandler : IRequestHandler<ReactivateGroupCommand, bool>
+    public class ReactivateGroupHandler : IRequestHandler<ReactivateGroupCommand, ActionResponse>
     {
         private readonly IPermissionGroupRepository _repo;
         private readonly ICurrentUserService _currentUserService; 
@@ -18,26 +19,39 @@ namespace Application.Features.PermissionGroups.Commands.ReactivateGroup
             _currentUserService = currentUserService;
         }
 
-        public async Task<bool> Handle(ReactivateGroupCommand request, CancellationToken cancellationToken)
+        public async Task<ActionResponse> Handle(ReactivateGroupCommand request, CancellationToken cancellationToken)
         {
-            var entity = await _repo.GetByIdAsync(request.GroupId);
+            var permissionGroup = await _repo.GetByIdAsync(request.GroupId);
 
-            if (entity == null)
+            if (permissionGroup == null)
                 throw new NotFoundException(nameof(PermissionGroup), request.GroupId);
 
-            if (entity.IsActive)
-                return true;
+            if (permissionGroup.IsActive)
+            {
+                return new ActionResponse
+                {
+                    Success = true,
+                    WasAlreadyInRequestedState = true,
+                    Message = "مجموعة الصلاحيات مفعلة مسبقا"
+                };
+            }
 
-            entity.IsActive = true;
-            entity.DeactivatedByUserId = null;
-            entity.DeactivatedDate = null;
+            permissionGroup.IsActive = true;
+            permissionGroup.DeactivatedByUserId = null;
+            permissionGroup.DeactivatedDate = null;
 
-            entity.LastModified = DateTime.UtcNow;
-            entity.UserModified = _currentUserService.UserId;
+            permissionGroup.LastModified = DateTime.UtcNow;
+            permissionGroup.UserModified = _currentUserService.UserId;
 
-            await _repo.UpdateAsync(entity);
+            await _repo.UpdateAsync(permissionGroup);
             await _repo.SaveChangesAsync();
-            return true;
+
+            return new ActionResponse
+            {
+                Success = true,
+                WasAlreadyInRequestedState = false,
+                Message = "تم اعادة تفعيل مجموعة الصلاحيات بنجاح"
+            };
         }
     }
 }
