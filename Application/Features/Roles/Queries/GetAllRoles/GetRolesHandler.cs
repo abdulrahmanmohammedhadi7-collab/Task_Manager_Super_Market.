@@ -17,17 +17,11 @@ public class GetRolesHandler : IRequestHandler<GetRolesQuery, IReadOnlyList<Role
 
     public async Task<IReadOnlyList<RoleDto>> Handle(GetRolesQuery request, CancellationToken cancellationToken)
     {
-        var roles = await _repository.GetAllAsync();
-
-        var roleDtos = roles
-            .Select(r => new RoleDto
-            {
-                RoleId = r.RoleId,
-                RoleName = r.RoleName,
-                IsActive = r.IsActive
-            })
-            .ToList();
-
-        return roleDtos;
+        return await _repository.GetAllAsync(r => new RoleDto
+        {
+            RoleId = r.RoleId,
+            RoleName = r.RoleName,
+            IsActive = r.IsActive
+        });
     }
 }

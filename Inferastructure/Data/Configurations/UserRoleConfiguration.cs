@@ -37,7 +37,7 @@ namespace Inferastructure.Data.Configurations
                     .HasForeignKey(d => d.RoleId)
                     .HasConstraintName("FK__UserRoles__RoleI__6319B466");
 
-                builder.HasOne(d => d.User).WithMany(p => p.UserRoleUsers)
+                builder.HasOne(d => d.User).WithMany(p => p.UserRoles)
                     .HasForeignKey(d => d.UserId)
                     .HasConstraintName("FK__UserRoles__UserI__6225902D");
 

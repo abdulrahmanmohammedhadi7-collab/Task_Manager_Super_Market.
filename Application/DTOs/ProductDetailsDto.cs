@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿
 
 namespace Application.DTOs
 {
@@ -29,6 +25,8 @@ namespace Application.DTOs
         public string? ModifiedByUsername { get; set; }
         public DateTime? DeactivatedDate { get; set; }
         public string? DeactivatedByUsername { get; set; }
+
+        public List<ProductUnitSummaryDto> Units { get; set; } = new List<ProductUnitSummaryDto>();
 
     }
 }

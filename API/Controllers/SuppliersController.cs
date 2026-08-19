@@ -22,7 +22,15 @@ public class SuppliersController : ControllerBase
     public async Task<IActionResult> CreateSupplier([FromBody] CreateSupplierRequest request)
     {
         var result = await _mediator.Send(new CreateSupplierCommand(request.Name, request.Phone, request.Notes));
-        return Ok(new { Success = true, Data = result, Message = "تم إنشاء المورد بنجاح." });
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+
+        return StatusCode(result.StatusCode, new { Success = true, Data = result.Data ,Message = result.Message });
+
     }
 
     [HttpPut("{id}")]
@@ -30,25 +38,46 @@ public class SuppliersController : ControllerBase
     public async Task<IActionResult> UpdateSupplier(int id, [FromBody] UpdateSupplierRequest request)
     {
         var result = await _mediator.Send(new UpdateSupplierCommand(id, request.Name, request.Phone, request.Notes));
-        return Ok(new { Success = true, Data = result, Message = "تم تعديل المورد بنجاح." });
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+
+        return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
     }
 
     [HttpPut("{id}/deactivate")]
     [Authorize(Policy = "DEACTIVATE_SUPPLIER")]
     public async Task<IActionResult> DeactivateSupplier(int id)
     {
-        var response = await _mediator.Send(new DeactivateSupplierCommand(id));
-        return Ok(new { response.Success, response.Message });
+        var result = await _mediator.Send(new DeactivateSupplierCommand(id));
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+
+        return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+
     }
 
     [HttpPut("{id}/reactivate")]
     [Authorize(Policy = "REACTIVATE_SUPPLIER")]
     public async Task<IActionResult> ReactivateSupplier(int id)
     {
-        var command = new ReactivateSupplierCommand(id);
-       var response = await _mediator.Send(command);
+       var result = await _mediator.Send(new ReactivateSupplierCommand(id));
 
-        return Ok(new { response.Success, response.Message });
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+
+        return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+
     }
 
 
@@ -78,9 +107,15 @@ public class SuppliersController : ControllerBase
     [Authorize(Policy = "VIEW_SUPPLIER_BY_ID")]
     public async Task<IActionResult> GetById(int id)
     {
-        var query = new GetSupplierByIdQuery(id);
-        var result = await _mediator.Send(query);
+        var result = await _mediator.Send(new GetSupplierByIdQuery(id));
 
-        return Ok(new { Success = true, Data = result, Message = "تم جلب تفاصيل المورد بنجاح." });
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+
+        return StatusCode(result.StatusCode, new { Success = true, Data = result.Data ,Message = result.Message });
+
     }
 }

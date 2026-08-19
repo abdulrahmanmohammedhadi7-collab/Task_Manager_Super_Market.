@@ -2,11 +2,7 @@
 using Application.Interfaces.Models;
 using Application.Interfaces.Repositories;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Products.Queries.SearchProductsAdmin
 {
@@ -19,20 +15,11 @@ namespace Application.Features.Products.Queries.SearchProductsAdmin
         {
             // جلب البيانات المقصوصة من الداتابيز
             var result = await _productRepo.SearchProductsPagedAsync(
-                request.SearchTerm, request.SupplierId, request.IsActive, request.PageNumber, request.PageSize);
-
-            var dtos = result.Items.Select(p => new ProductAdminDto
-            {
-                ProductId = p.ProductId,
-                Name = p.Name,
-                CategoryName = p.Category?.Name ?? "غير محدد",
-                SupplierName = p.Supplier?.Name,
-                IsActive = p.IsActive
-            }).ToList();
+          request.SearchTerm, request.SupplierId, request.IsActive, request.PageNumber, request.PageSize);
 
             return new PagedResult<ProductAdminDto>
             {
-                Items = dtos,
+                Items = result.Items,
                 TotalCount = result.TotalCount,
                 PageNumber = request.PageNumber,
                 PageSize = request.PageSize

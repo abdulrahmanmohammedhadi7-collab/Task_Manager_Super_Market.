@@ -1,12 +1,8 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
 {
-    public record ReactivateSupplierCommand(int SupplierId) : IRequest<ActionResponse>;
+    public sealed record ReactivateSupplierCommand(int SupplierId) : IRequest<Result<bool>>;
 }

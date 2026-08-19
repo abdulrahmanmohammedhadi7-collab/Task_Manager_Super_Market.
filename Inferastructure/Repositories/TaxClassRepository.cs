@@ -1,14 +1,19 @@
 ﻿using Application.Interfaces;
 using Domain.Entities;
 using Inferastructure.Data;
-using Microsoft.EntityFrameworkCore;
-
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace Inferastructure.Repositories
 {
-    public class TaxClassRepository : GenericRepository<TaxClass>, ITaxClassRepository
+    public class TaxClassRepository: GenericRepository<TaxClass>, ITaxClassRepository
     {
-        public TaxClassRepository(AppDbContext dbContext) : base(dbContext) { }
-
+        public TaxClassRepository(AppDbContext context)
+            : base(context)
+        {
+        }
     }
 }

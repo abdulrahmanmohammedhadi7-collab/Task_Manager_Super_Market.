@@ -12,8 +12,15 @@ namespace Application.Features.Categories.Queries.GetDeactivatedCategories
 
         public async Task<IReadOnlyList<CategorySummaryDto>> Handle(GetDeactivatedCategoriesQuery request, CancellationToken cancellationToken)
         {
-            var categories = await _repository.GetDeactivatedCategoriesAsync();
-            return categories.Select(c => new CategorySummaryDto { CategoryId = c.CategoryId, Name = c.Name, ParentCategoryId = c.ParentCategoryId }).ToList();
+           return await _repository.GetAllAsync(
+               
+               selector: c => new CategorySummaryDto
+               {
+                   CategoryId = c.CategoryId,
+                   Name = c.Name,
+                   ParentCategoryId = c.ParentCategoryId
+               }
+               , u => u.IsActive == false);
         }
     }
 }

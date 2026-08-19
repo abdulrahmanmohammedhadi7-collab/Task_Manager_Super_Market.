@@ -1,53 +1,44 @@
-﻿using Application.DTOs;
-using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
 
 namespace Application.Features.Users.Commands.DeactivateUser;
 
-public class DeactivateUserHandler : IRequestHandler<DeactivateUserCommand, ActionResponse>
+public class DeactivateUserHandler : IRequestHandler<DeactivateUserCommand, Result<bool>>
 {
     private readonly IGenericRepository<User> _repository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IPeriodRepository _periodRepository;
+    private readonly IGenericRepository<Period> _periodRepository;
 
-    public DeactivateUserHandler(IGenericRepository<User> repository, IPeriodRepository periodRepository, ICurrentUserService currentUserService)
+    public DeactivateUserHandler(IGenericRepository<User> repository, IGenericRepository<Period> periodRepository, ICurrentUserService currentUserService)
     {
         _repository = repository;
         _currentUserService = currentUserService;
         _periodRepository = periodRepository;
     }
 
-    public async Task<ActionResponse> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
+    public async Task<Result<bool>> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
     {
         var userToDeactivate = await _repository.GetByIdAsync(request.UserIdToDeactivate);
 
         if (userToDeactivate == null)
-            throw new NotFoundException(nameof(User), request.UserIdToDeactivate);
+            return Result<bool>.Failure("لا يمكن نعطيل المستخدم لانه غير موجود", 404);
 
         if (!userToDeactivate.IsActive)
-        {
-            return new ActionResponse
-            {
-                Success = true, 
-                WasAlreadyInRequestedState = true,
-                Message = "المستخدم معطل مسبقاً." 
-            };
-        }
+            return Result<bool>.SuccessWithNote(true, true, "المستخدم معطل مسبقا");
 
 
         if (userToDeactivate.UserId == _currentUserService.UserId)
-            throw new BadRequestException("لا يمكنك إيقاف حسابك الخاص.");
+            return Result<bool>.Failure("لا يمكنك إيقاف حسابك الخاص.");
 
         if (userToDeactivate.UserId == 1)
-                throw new BadRequestException("لا يمكن إيقاف مستخدم النظام (SYSTEM).");
+            return Result<bool>.Failure("لا يمكن إيقاف مستخدم النظام (SYSTEM).");
 
-        bool hasOpenPeriod = await _periodRepository.HasOpenPeriodForUserAsync(userToDeactivate.UserId);
-            if (hasOpenPeriod)
-                throw new BadRequestException("لا يمكن إيقاف هذا المستخدم لأن لديه فترة/صندوق مبيعات مفتوح. يرجى إغلاق الصندوق أولاً.");
+        var hasOpenPeriod = await _periodRepository.AnyAsync(p => p.OpenedByUserId == userToDeactivate.UserId && p.IsClosed == false && p.IsActive == true);
+
+        if (hasOpenPeriod)
+            return Result<bool>.Failure("لا يمكن إيقاف هذا المستخدم لأن لديه فترة/صندوق مبيعات مفتوح. يرجى إغلاق الصندوق أولاً.",409);
 
 
         userToDeactivate.IsActive = false;
@@ -58,14 +49,8 @@ public class DeactivateUserHandler : IRequestHandler<DeactivateUserCommand, Acti
         userToDeactivate.LastModified = DateTime.UtcNow;
         userToDeactivate.UserModified = _currentUserService.UserId;
 
-        await _repository.UpdateAsync(userToDeactivate);
         await _repository.SaveChangesAsync();
 
-        return new ActionResponse
-        {
-            Success = true,
-            WasAlreadyInRequestedState = false,
-            Message = "تم إيقاف المستخدم بنجاح." 
-        };
+        return Result<bool>.Success(true);
     }
 }

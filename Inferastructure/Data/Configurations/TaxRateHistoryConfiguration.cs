@@ -28,7 +28,7 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.EffectiveDate)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-                builder.Property(e => e.IsActive).HasDefaultValue(true);
+                builder.Property(e => e.IsActive).HasDefaultValue(true).IsRequired(true);
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");

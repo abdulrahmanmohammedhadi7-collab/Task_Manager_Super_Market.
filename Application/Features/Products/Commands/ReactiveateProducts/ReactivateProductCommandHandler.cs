@@ -1,34 +1,24 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
 using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
+
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Products.Commands.ReactiveateProducts
 {
-    public class ReactivateProductCommandHandler : IRequestHandler<ReactivateProductCommand, ReactivateProductResponse>
+    public class ReactivateProductCommandHandler : IRequestHandler<ReactivateProductCommand, Result<bool>>
     {
         private readonly IProductRepository _productRepo;
-        private readonly IProductUnitRepository _productUnitRepository; 
+        private readonly IGenericRepository<ProductUnit> _productUnitRepository; 
         private readonly ICategoryRepository _categoryRepo; 
         private readonly ICurrentUserService _currentUser;
         private readonly ISupplierRepository _supplierRepo;
         private readonly ITaxClassRepository _taxClassRepository;
 
-        public ReactivateProductCommandHandler(
-            IProductRepository productRepo, IProductUnitRepository productUnitRepository,
-            ICategoryRepository categoryRepo,
-            ICurrentUserService currentUser,
-            ISupplierRepository supplierRepo,
-            ITaxClassRepository taxClassRepository)
+        public ReactivateProductCommandHandler(IProductRepository productRepo, IGenericRepository<ProductUnit> productUnitRepository,ICategoryRepository categoryRepo,ICurrentUserService currentUser,ISupplierRepository supplierRepo,ITaxClassRepository taxClassRepository)
         {
             _productRepo = productRepo;
             _categoryRepo = categoryRepo;
@@ -38,41 +28,40 @@ namespace Application.Features.Products.Commands.ReactiveateProducts
             _productUnitRepository = productUnitRepository;
         }
 
-        public async Task<ReactivateProductResponse> Handle(ReactivateProductCommand request, CancellationToken cancellationToken)
+        public async Task<Result<bool>> Handle(ReactivateProductCommand request, CancellationToken cancellationToken)
         {
             var product = await _productRepo.GetByIdAsync(request.ProductId);
 
             if (product == null)
-                throw new NotFoundException(nameof(Product), request.ProductId);
+                return Result<bool>.Failure("لا يمكن تفعيل المنتج لانه غير موجود", 404);
 
             if (product.IsActive)
-            {
-                return new ReactivateProductResponse
-                {
-                    Success = true,
-                    Message = "المنتج مفعل مسبقا",
-                    HasWarning =false
-                };
-            }
-            // 🌟 القاعدة المنطقية (Business Rule): هل القسم الخاص به مفعل؟
+                return Result<bool>.SuccessWithNote(true, true, "المنتج مفعل مسبقا");
+
             bool isCategoryActive = await _categoryRepo.AnyAsync(c => c.CategoryId == product.CategoryId && c.IsActive);
 
             if (!isCategoryActive)
-            {
-                throw new BadRequestException(
-                    "لا يمكن تفعيل المنتج لأن القسم التابع له مُعطل حالياً. قم بتفعيل القسم أولاً."
-                );
-            }
+                return Result<bool>.Failure("لا يمكن تفعيل المنتج لأن القسم التابع له مُعطل حالياً. قم بتفعيل القسم أولاً.");
+            
 
 
             bool isTaxClassActive = await _taxClassRepository.AnyAsync(t => t.TaxClassId == product.TaxClassId && t.IsActive);
 
             if (!isTaxClassActive)
+                return Result<bool>.Failure("لا يمكن تفعيل المنتج لأن فئة الضريبة المرتبطة به موقوفة. قم بتحديث الضريبة أولاً.");
+
+            // هل يوجد منتج *آخر* نشط يمتلك نفس اسم هذا المنتج المعطل؟
+            bool isNameStolen = await _productRepo.AnyAsync(p =>
+                p.Name == product.Name &&
+                p.IsActive == true &&
+                p.ProductId != product.ProductId); // نستثني المنتج نفسه 
+
+            if (isNameStolen)
             {
-                throw new BadRequestException(
-                    "لا يمكن تفعيل المنتج لأن فئة الضريبة المرتبطة به موقوفة. قم بتحديث الضريبة أولاً."
-                );
+                // نرجع 400 Bad Request
+                return Result<bool>.Failure($"لا يمكن إعادة تفعيل هذا المنتج. يوجد منتج آخر نشط يستخدم الاسم '{product.Name}' حالياً. الرجاء تغيير اسم أحدهما أولاً.");
             }
+
 
             bool hasSupplierWarning = false;
             if (product.SupplierId.HasValue)
@@ -95,7 +84,7 @@ namespace Application.Features.Products.Commands.ReactiveateProducts
 
             await _productRepo.UpdateAsync(product);
 
-            var productUnits = await _productUnitRepository.GetUnitsByProductIdAndStatusToUpdateAsync(product.ProductId, false);
+            var productUnits = await _productUnitRepository.GetListTrackedAsync(u => u.ProductId == product.ProductId && u.IsActive == false);
 
             foreach (var unit in productUnits)
             {
@@ -113,16 +102,13 @@ namespace Application.Features.Products.Commands.ReactiveateProducts
 
             await _productRepo.SaveChangesAsync();
 
-            string finalMessage = hasSupplierWarning
-        ? "تم תفعيل المنتج بنجاح. ⚠️ تنبيه: المورد المرتبط بهذا المنتج معطل! ستحتاج لتحديث بيانات المنتج قبل إصدار فواتير مشتريات جديدة."
-        : "تم إعادة تفعيل المنتج بنجاح.";
-
-            return new ReactivateProductResponse
+            // 🌟 5. إرجاع النتيجة المناسبة بناءً على المورد
+            if (hasSupplierWarning)
             {
-                Success = true,
-                Message = finalMessage,
-                HasWarning = hasSupplierWarning
-            };
+                return Result<bool>.SuccessWithNote(true,true,"تم تفعيل المنتج بنجاح. ⚠️ تنبيه: المورد المرتبط بهذا المنتج معطل! ستحتاج لتحديث بيانات المنتج قبل إصدار فواتير مشتريات جديدة.");
+            }
+
+            return Result<bool>.Success(true);
         }
     }
 }

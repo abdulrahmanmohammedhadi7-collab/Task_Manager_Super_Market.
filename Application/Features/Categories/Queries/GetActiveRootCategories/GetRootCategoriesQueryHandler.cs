@@ -2,10 +2,7 @@
 using Application.Features.Categories.Queries.GetActiveRootCategories;
 using Application.Interfaces;
 using MediatR;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Categories.Queries.GetRootCategories
 {
@@ -16,12 +13,16 @@ namespace Application.Features.Categories.Queries.GetRootCategories
 
         public async Task<IReadOnlyList<CategorySummaryDto>> Handle(GetActiveRootCategoriesQuery request, CancellationToken cancellationToken)
         {
-            var categories = await _repository.GetActiveRootCategoriesAsync();
-            return categories.Select(c => new CategorySummaryDto {
-                CategoryId = c.CategoryId,
-                Name = c.Name,
-                ParentCategoryId = c.ParentCategoryId 
-            }).ToList();
+            return await _repository.GetAllAsync(
+
+                selector: c => new CategorySummaryDto
+                {
+                    CategoryId = c.CategoryId,
+                    Name = c.Name,
+                    ParentCategoryId = c.ParentCategoryId
+                }
+                , u => u.ParentCategoryId == null && u.IsActive == true);
+          
         }
     }
 }

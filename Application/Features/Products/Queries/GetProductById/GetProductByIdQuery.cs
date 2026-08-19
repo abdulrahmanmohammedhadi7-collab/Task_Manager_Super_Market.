@@ -1,8 +1,9 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using MediatR;
 
 
 namespace Application.Features.Products.Queries.GetProductById
 {
-    public record GetProductByIdQuery(int ProductId) : IRequest<ProductDetailsDto>;
+    public sealed record GetProductByIdQuery(int ProductId) : IRequest<Result<ProductDetailsDto>>;
 }

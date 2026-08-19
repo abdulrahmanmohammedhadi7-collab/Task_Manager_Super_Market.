@@ -1,18 +1,11 @@
-﻿using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
-using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Customers.Commands.UpdateCustomers
 {
-    public class UpdateCustomerCommandHandler : IRequestHandler<UpdateCustomerCommand, bool>
+    public class UpdateCustomerCommandHandler : IRequestHandler<UpdateCustomerCommand, Result<bool>>
     {
         private readonly ICustomerRepository _repo;
         private readonly ICurrentUserService _user;
@@ -20,18 +13,16 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
         public UpdateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
         { _repo = repo; _user = user; }
 
-        public async Task<bool> Handle(UpdateCustomerCommand request, CancellationToken cancellationToken)
+        public async Task<Result<bool>> Handle(UpdateCustomerCommand request, CancellationToken cancellationToken)
         {
             var customer = await _repo.GetByIdAsync(request.CustomerId);
+
             if (customer == null)
-                throw new NotFoundException(nameof(Customer), request.CustomerId);
+                return Result<bool>.Failure("لا يمكن تعديل العميل لانه غير موجود", 404);
 
             if (!customer.IsActive)
-            {
-                throw new BadRequestException(
-                    "لا يمكن تعديل العميل لأنه معطّل. قم بتفعيله أولاً."
-                );
-            }
+             return Result<bool>.SuccessWithNote(true,wasAlreadyInState : true,"لا يمكن تعديل العميل لأنه معطّل. قم بتفعيله أولاً.");
+
 
             customer.Name = request.Name.Trim();
             customer.Phone = request.Phone.Trim();
@@ -41,9 +32,9 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
             customer.LastModified = DateTime.UtcNow;
             customer.UserModified = _user.UserId;
 
-            await _repo.UpdateAsync(customer);
             await _repo.SaveChangesAsync(); 
-            return true;
+
+            return Result<bool>.Success(true);
         }
     }
 }

@@ -11,7 +11,7 @@ public partial class Currency
 
     public string CurrencyName { get; set; } = null!;
 
-    public string Symbol { get; set; } = null!;
+    public string? Symbol { get; set; } 
 
     public bool IsActive { get; set; }
 

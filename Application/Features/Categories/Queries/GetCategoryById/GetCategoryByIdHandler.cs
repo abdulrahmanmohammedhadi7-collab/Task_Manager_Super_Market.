@@ -1,12 +1,12 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
-using Application.Exceptions;
 
 namespace Application.Features.Categories.Queries.GetCategoryById;
 
-public class GetCategoryByIdHandler : IRequestHandler<GetCategoryByIdQuery, CategoryDetailsDto>
+public class GetCategoryByIdHandler : IRequestHandler<GetCategoryByIdQuery, Result<CategoryDetailsDto>>
 {
     private readonly IGenericRepository<Category> _repository;
 
@@ -15,28 +15,31 @@ public class GetCategoryByIdHandler : IRequestHandler<GetCategoryByIdQuery, Cate
         _repository = repository;
     }
 
-    public async Task<CategoryDetailsDto> Handle(GetCategoryByIdQuery request, CancellationToken cancellationToken)
+    public async Task<Result<CategoryDetailsDto>> Handle(GetCategoryByIdQuery request, CancellationToken cancellationToken)
     {
-        var category = await _repository.GetAsync(x => x.CategoryId == request.Id);
+        var category = await _repository.GetAsync(
+          predicate:  x => x.CategoryId == request.Id, 
+
+          selector : u => new CategoryDetailsDto
+          {
+              CategoryId = u.CategoryId,
+              Name = u.Name,
+              ParentCategoryId = u.ParentCategoryId,
+              IsActive = u.IsActive,
+
+              CreatedAt = u.CreatedAt,
+              CreatedBy = u.CreatedBy,
+
+              LastModified = u.LastModified,
+              UserModified = u.UserModified,
+
+              DeactivatedByUserId = u.DeactivatedByUserId,
+              DeactivatedDate = u.DeactivatedDate
+          });
 
         if (category is null)
-            throw new NotFoundException(nameof(Category), request.Id);
+            return Result<CategoryDetailsDto>.Failure("القسم غير موجود.", 404);
 
-        return new CategoryDetailsDto
-        {
-            CategoryId = category.CategoryId,
-            Name = category.Name,
-            ParentCategoryId = category.ParentCategoryId,
-            IsActive = category.IsActive,
-
-            CreatedAt = category.CreatedAt,
-            CreatedBy = category.CreatedBy,
-
-            LastModified = category.LastModified,
-            UserModified = category.UserModified,
-
-            DeactivatedByUserId = category.DeactivatedByUserId,
-            DeactivatedDate = category.DeactivatedDate
-        };
+        return Result<CategoryDetailsDto>.Success(category);
     }
 }

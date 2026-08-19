@@ -1,16 +1,12 @@
-﻿using Application.DTOs;
-using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
-using Domain.Entities;
 using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
-using System.ComponentModel.DataAnnotations;
 
 namespace Application.Features.Categories.Commands.DeactivateCategory;
 
-public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryCommand, ActionResponse>
+public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryCommand, Result<bool>>
 {
     private readonly ICategoryRepository _repository;
     private readonly ICurrentUserService _currentUserService;
@@ -22,25 +18,20 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
         _currentUserService = currentUserService;
         _productRepository = productRepository;
     }
-    public async Task<ActionResponse> Handle(DeactivateCategoryCommand request, CancellationToken cancellationToken)
+    public async Task<Result<bool>> Handle(DeactivateCategoryCommand request, CancellationToken cancellationToken)
     {
         var category = await _repository.GetByIdAsync(request.CategoryId);
 
         if (category == null)
-            throw new NotFoundException(nameof(Category), request.CategoryId);
+            return Result<bool>.Failure("القسم غير موجود.", 404);
 
         if (!category.IsActive)
         {
-
-            return new ActionResponse
-            {
-                Success = true,
-                WasAlreadyInRequestedState = true,
-                Message = "القسم معطل مسبقا"
-            };
+            return Result<bool>.SuccessWithNote(
+                true, wasAlreadyInState: true, message: "القسم معطل مسبقاً.");
         }
 
-        // 🌟 1. نجلب كل شجرة هذا القسم هو وأبناؤه وأحفاده
+        // 🌟 1. نجلب كل شجرة هذا القسم هو وأبناؤه وأحفاده(IDs)
         var allTreeIds = await _repository.GetAllDescendantCategoryIdsAsync(request.CategoryId);
 
         // 🌟 2. الفحص المطلق: هل يوجد "أي" منتج نشط في أي قسم من هذه الشجرة؟
@@ -48,9 +39,7 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
 
         if (hasActiveProductsInTree)
         {
-            throw new BadRequestException(
-                "لا يمكن تعطيل هذا القسم لوجود منتجات نشطة فيه أو في أحد فروعه. الرجاء نقل أو تعطيل المنتجات أولاً."
-            );
+            return Result<bool>.Failure("لا يمكن تعطيل هذا القسم لوجود منتجات نشطة فيه أو في أحد فروعه. الرجاء نقل أو تعطيل المنتجات أولاً.");
         }
 
         int currentUserId = _currentUserService.UserId;
@@ -63,7 +52,7 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
         if (activeDescendantsIds.Any())
         {
             // استخدم الدالة الجديدة التي تجلب قائمة أقسام بناءً على IDs، مع تفعيل المراقبة
-            var descendantsToDeactivate = await _repository.GetCategoriesByIdsAsync(activeDescendantsIds, trackChanges: true);
+            var descendantsToDeactivate = await _repository.GetCategoriesByIdsAsync(activeDescendantsIds);
 
             foreach (var descendant in descendantsToDeactivate.Where(c => c.IsActive))
             {
@@ -81,15 +70,9 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
         category.LastModified = DateTime.UtcNow;
         category.UserModified = currentUserId;
 
-        await _repository.UpdateAsync(category);
         await _repository.SaveChangesAsync();
 
+        return Result<bool>.Success(true);
 
-        return new ActionResponse
-        {
-            Success = true,
-            WasAlreadyInRequestedState = false,
-            Message = "تم تعطيل القسم مع فروعه ان وجدت بنجاح"
-        };
     }
 }

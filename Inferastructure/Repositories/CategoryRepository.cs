@@ -1,4 +1,5 @@
-﻿using Application.Interfaces;
+﻿using Application.DTOs;
+using Application.Interfaces;
 using Domain.Entities;
 using Inferastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -11,26 +12,17 @@ public class CategoryRepository : GenericRepository<Category>, ICategoryReposito
     public CategoryRepository(AppDbContext dbContext) : base(dbContext)
     {
     }
-    public async Task<bool> IsNameUniqueAsync(string name, int? parentCategoryId, int? excludeCategoryId = null)
-    {
-
-        bool exists = await _dbSet.AnyAsync(c => c.Name == name && c.ParentCategoryId == parentCategoryId && c.CategoryId != excludeCategoryId);
-        return !exists;
-    }
-
     public async Task<List<int>> GetAllDescendantCategoryIdsAsync(int categoryId)
     {
-
-        // هنا נستخدم FormattableString ($"") وهو آمن جداً ضد الـ SQL Injection
         var result = await _dbContext.Database.SqlQuery<int>($@"
-        WITH CategoryTree AS (
-            SELECT CategoryID FROM Categories WHERE CategoryID = {categoryId}
-            UNION ALL
-            SELECT c.CategoryID FROM Categories c
-            INNER JOIN CategoryTree ct ON c.ParentCategoryID = ct.CategoryID
-            WHERE c.IsActive = 1
-        )
-        SELECT CategoryID FROM CategoryTree;"
+    WITH CategoryTree AS (
+        SELECT [CategoryID] FROM [Categories] WHERE [CategoryID] = {categoryId}
+        UNION ALL
+        SELECT [c].[CategoryID] FROM [Categories] c
+        INNER JOIN CategoryTree ct ON [c].[ParentCategoryID] = [ct].[CategoryID]
+        WHERE [c].[IsActive] = 1
+    )
+    SELECT [CategoryID] FROM CategoryTree;"
         ).ToListAsync();
 
         return result;
@@ -38,56 +30,77 @@ public class CategoryRepository : GenericRepository<Category>, ICategoryReposito
 
     public async Task<List<Category>> GetCategoriesByIdsAsync(List<int> ids, bool trackChanges = false)
     {
-
-        var query = _dbSet.AsQueryable();
-
-        if (!trackChanges)
-        {
-            query = query.AsNoTracking();
-        }
-
-        return await query
+        return await _dbSet
             .Where(c => ids.Contains(c.CategoryId))
             .ToListAsync();
     }
-
-    public async Task<IReadOnlyList<Category>> GetLeafCategoriesAsync()
+    
+    public async Task<IReadOnlyList<CategorySummaryDto>> GetLeafCategoriesAsync()
     {
         return await _dbSet
           .AsNoTracking()
           .Where(c => c.IsActive == true && !c.InverseParentCategory.Any(child => child.IsActive == true))
+          .Select(c => new CategorySummaryDto
+          {
+              CategoryId = c.CategoryId,
+              Name = c.Name,
+              ParentCategoryId = c.ParentCategoryId
+          })
           .ToListAsync();
     }
 
-    public async Task<IReadOnlyList<Category>> GetCategoryTreeAsync()
+    public async Task<IReadOnlyList<CategoryTreeDto>> GetCategoryTreeAsync()
     {
-     
-        var allCategories = await _dbSet.ToListAsync();
-      
-        var roots = allCategories.Where(c => c.ParentCategoryId == null).ToList();
+        // 🌟 1. الفلترة في SQL: نجلب فقط 4 أعمدة (Id, Name, IsActive, ParentId)
+        // هذا سيجعل استعلام SQL خفيفاً كالريشة!
+        var flatList = await _dbSet
+            .AsNoTracking()
+            .Select(c => new
+            {
+                c.CategoryId,
+                c.Name,
+                c.IsActive,
+                c.ParentCategoryId
+            })
+            .ToListAsync();
+
+        // 🌟 2. بناء השجرة في الذاكرة (RAM) בسرعة الضوء (بدون Navigation Properties)
+
+        // أ) نحول القائمة المسطحة إلى DTOs
+        var allDtos = flatList.Select(c => new CategoryTreeDto
+        {
+            CategoryId = c.CategoryId,
+            Name = c.Name,
+            IsActive = c.IsActive,
+            SubCategories = new List<CategoryTreeDto>()
+        }).ToList();
+
+        // ب) نصنع قاموساً لسرعة البحث (O(1) Time Complexity)
+        var lookup = allDtos.ToDictionary(x => x.CategoryId);
+
+        // ج) نربط האبناء بالآباء في הذاكرة!
+        var roots = new List<CategoryTreeDto>();
+
+        foreach (var item in flatList)
+        {
+            var dto = lookup[item.CategoryId];
+
+            if (item.ParentCategoryId == null)
+            {
+                // هذا قسم رئيسي
+                roots.Add(dto);
+            }
+            else
+            {
+                // هذا قسم فرعي، نضيفه لمصفوفة أبيه
+                if (lookup.TryGetValue(item.ParentCategoryId.Value, out var parentDto))
+                {
+                    parentDto.SubCategories.Add(dto);
+                }
+            }
+        }
 
         return roots;
-    }
-
-    public async Task<IReadOnlyList<Category>> GetActiveRootCategoriesAsync()
-    {
-        return await _dbSet.AsNoTracking()
-               .Where(c => c.ParentCategoryId == null && c.IsActive == true)
-               .ToListAsync();
-    }
-
-    public async Task<IReadOnlyList<Category>> GetActiveSubCategoriesAsync(int parentId)
-    {
-        return await _dbSet.AsNoTracking()
-       .Where(c => c.ParentCategoryId == parentId && c.IsActive == true)
-       .ToListAsync();
-    }
-
-    public async Task<IReadOnlyList<Category>> GetDeactivatedCategoriesAsync()
-    {
-        return await _dbSet.AsNoTracking()
-        .Where(c => c.IsActive == false)
-        .ToListAsync();
     }
 
    

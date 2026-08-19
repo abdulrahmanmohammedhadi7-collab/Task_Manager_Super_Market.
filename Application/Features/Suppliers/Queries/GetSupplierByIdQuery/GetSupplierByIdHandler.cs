@@ -1,17 +1,12 @@
-﻿using Application.DTOs;
-using Application.Exceptions;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using Application.Interfaces;
-using Domain.Entities;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Suppliers.Queries.GetSupplierByIdQuery
 {
-    public class GetSupplierByIdHandler : IRequestHandler<GetSupplierByIdQuery, SupplierDetailsDto>
+    public class GetSupplierByIdHandler : IRequestHandler<GetSupplierByIdQuery, Result<SupplierDetailsDto>>
     {
         private readonly ISupplierRepository _repo;
 
@@ -20,31 +15,35 @@ namespace Application.Features.Suppliers.Queries.GetSupplierByIdQuery
             _repo = repo;
         }
 
-        public async Task<SupplierDetailsDto> Handle(GetSupplierByIdQuery request, CancellationToken cancellationToken)
+        public async Task<Result<SupplierDetailsDto>> Handle(GetSupplierByIdQuery request, CancellationToken cancellationToken)
         {
-            var supplier = await _repo.GetAsync(s => s.SupplierId == request.SupplierId);
+            var supplier = await _repo.GetAsync(
+
+             predicate: s => s.SupplierId == request.SupplierId,
+             selector: u => new SupplierDetailsDto
+             {
+                 SupplierId = u.SupplierId,
+                 Name = u.Name,
+                 Phone = u.Phone,
+                 Notes = u.Notes,
+                 IsActive = u.IsActive,
+                 CurrentBalanceYER = u.CurrentBalanceYer,
+                 CurrentBalanceSAR = u.CurrentBalanceSar,
+                 OpeningBalanceYER = u.OpeningBalanceYer,
+                 OpeningBalanceSAR = u.OpeningBalanceSar,
+                 CreatedAt = u.CreatedAt,
+                 CreatedBy = u.CreatedBy,
+                 LastModified = u.LastModified,
+                 UserModified = u.UserModified,
+                 DeactivatedByUserId = u.DeactivatedByUserId,
+                 DeactivatedDate = u.DeactivatedDate,
+
+             });
 
             if (supplier == null)
-                throw new NotFoundException(nameof(Supplier), request.SupplierId);
+                return Result<SupplierDetailsDto>.Failure("لا يمكن جلب بيانات المورد لانه غير موجود",404);
 
-            return new SupplierDetailsDto
-            {
-                SupplierId = supplier.SupplierId,
-                Name = supplier.Name,
-                Phone = supplier.Phone,
-                Notes = supplier.Notes,
-                IsActive = supplier.IsActive,
-                CurrentBalanceYER = supplier.CurrentBalanceYer,
-                CurrentBalanceSAR = supplier.CurrentBalanceSar,
-                OpeningBalanceYER = supplier.OpeningBalanceYer,
-                OpeningBalanceSAR = supplier.OpeningBalanceSar,
-                CreatedAt = supplier.CreatedAt,
-                CreatedBy = supplier.CreatedBy,
-                LastModified = supplier.LastModified,
-                UserModified = supplier.UserModified,
-                DeactivatedByUserId = supplier.DeactivatedByUserId,
-                DeactivatedDate = supplier.DeactivatedDate,
-            };
+            return Result<SupplierDetailsDto>.Success(supplier);
         }
     }
 }

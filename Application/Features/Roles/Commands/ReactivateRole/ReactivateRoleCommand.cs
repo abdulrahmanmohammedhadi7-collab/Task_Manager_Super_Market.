@@ -1,4 +1,5 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
 using MediatR;
+
 namespace Application.Features.Roles.Commands.ReactivateRole;
-public record ReactivateRoleCommand(int RoleId) : IRequest<ActionResponse>;
+public sealed record ReactivateRoleCommand(int RoleId) : IRequest<Result<bool>>;

@@ -16,21 +16,7 @@ public class GetCategoryTreeHandler : IRequestHandler<GetCategoryTreeQuery, IRea
 
     public async Task<IReadOnlyList<CategoryTreeDto>> Handle(GetCategoryTreeQuery request, CancellationToken cancellationToken)
     {
-        var roots = await _repository.GetCategoryTreeAsync();
-
-        return roots.Select(MapToTreeDto).ToList();
+        return await _repository.GetCategoryTreeAsync();
     }
 
-    private CategoryTreeDto MapToTreeDto(Category category)
-    {
-        return new CategoryTreeDto
-        {
-            CategoryId = category.CategoryId,
-            Name = category.Name,
-            IsActive = category.IsActive,
-            SubCategories = category.InverseParentCategory
-                .Select(MapToTreeDto)
-                .ToList()
-        };
-    }
 }

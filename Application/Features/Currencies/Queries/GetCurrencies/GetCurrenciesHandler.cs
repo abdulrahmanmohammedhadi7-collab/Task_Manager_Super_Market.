@@ -2,11 +2,7 @@
 using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Currencies.Queries.GetCurrencies
 {
@@ -18,17 +14,17 @@ namespace Application.Features.Currencies.Queries.GetCurrencies
 
         public async Task<IReadOnlyList<CurrencyDto>> Handle(GetCurrenciesQuery request, CancellationToken cancellationToken)
         {
-            var currencies = await _repository.GetAllAsync();
+           return await _repository.GetAllAsync(c => new CurrencyDto
+           {
+               CurrencyId = c.CurrencyId,
+               CurrencyCode = c.CurrencyCode,
+               CurrencyName = c.CurrencyName,
+               Symbol = c.Symbol,
+               IsBase = c.IsBase,
+               IsActive = c.IsActive
+           });
 
-            return currencies.Select(c => new CurrencyDto
-            {
-                CurrencyId = c.CurrencyId,
-                CurrencyCode = c.CurrencyCode,
-                CurrencyName = c.CurrencyName,
-                Symbol = c.Symbol,
-                IsBase = c.IsBase,
-                IsActive = c.IsActive
-            }).ToList();
+          
         }
     }
 }

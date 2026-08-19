@@ -1,13 +1,11 @@
-﻿using Domain.Entities;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+﻿using Application.DTOs;
+using Domain.Entities;
 
-namespace Application.Interfaces.Repositories
+
+namespace Application.Interfaces
 {
     public interface IPermissionGroupRepository : IGenericRepository<PermissionGroup>
     {
-        Task<bool> IsGroupNameUniqueAsync(string groupName, int? excludeGroupId = null);
-
-        Task<IReadOnlyList<PermissionGroup>> GetGroupsAsync(bool? isActive = null);
+        Task<IReadOnlyList<PermissionGroupWithPermissionsDto>> GetGroupsWithPermissionsTreeAsync();
     }
 }

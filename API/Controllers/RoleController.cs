@@ -1,14 +1,13 @@
 ﻿using API.Requests.Roles;
-using Application.Features.Roles.Commands.AssingRolePermission;
 using Application.Features.Roles.Commands.CreateRole;
 using Application.Features.Roles.Commands.DeactivateRole;
 using Application.Features.Roles.Commands.ReactivateRole;
-using Application.Features.Roles.Commands.RevokeRolePermission;
 using Application.Features.Roles.Commands.UpdateRole;
 using Application.Features.Roles.Queries.GetAllRoles;
-using Application.Features.Roles.Queries.GetPermissionsForRole;
 using Application.Features.Roles.Queries.GetRoleById;
-using Application.Features.Roles.Queries.GetUsers_InRole;
+using Application.Features.Roles.RolePermissions.commands.AssingRolePermission;
+using Application.Features.Roles.RolePermissions.commands.RevokeRolePermission;
+using Application.Features.Roles.RolePermissions.Queries.GetPermissionsForRole;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using AuthorizeAttribute = Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
@@ -34,12 +33,13 @@ namespace API.Controllers
         {
             var command = new CreateRoleCommand(request.RoleName);
             var result = await _mediator.Send(command);
-            return Ok(new
+
+            if (!result.IsSuccess)
             {
-                Success = true,
-                Message = "تم انشاء الدور بنجاح",
-                Data = result
-            });
+                return StatusCode(result.StatusCode, new {Success = false, Message = result.ErrorMessage});
+            }
+           
+            return StatusCode(result.StatusCode,new {Success = true, Data = result.Data, Message = result.Message});
         }
 
         [HttpPut("{id}")]
@@ -49,12 +49,13 @@ namespace API.Controllers
         {
             var command = new UpdateRoleCommand(Id, request.RoleName);
             var result = await _mediator.Send(command);
-            return Ok(new
+
+            if (!result.IsSuccess)
             {
-                Success = true,
-                Message = "تم تعديل الدور بنجاح",
-                Data = result
-            });
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage});
+            }
+            return StatusCode(result.StatusCode, new {Success = true, Message = result.Message});
+
         }
 
         [HttpPut("{id}/deactivate")]
@@ -63,9 +64,15 @@ namespace API.Controllers
         public async Task<IActionResult> DeactivateRole(int id)
         {
             var command = new DeactivateRoleCommand(id);
-            var response = await _mediator.Send(command);
+            var result = await _mediator.Send(command);
 
-            return Ok(new { response.Success, response.Message});
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage});
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message});
+           
         }
 
         [HttpPut("{id}/reactivate")]
@@ -74,9 +81,14 @@ namespace API.Controllers
         public async Task<IActionResult> ReactivateRole(int id)
         {
             var command = new ReactivateRoleCommand(id);
-            var response = await _mediator.Send(command);
+            var result = await _mediator.Send(command);
 
-            return Ok(new{ response.Success,response.Message });
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new {  Success = true, Message = result.Message});
         }
 
         [Authorize(Policy = "ASSIGN_ROLE_PERMISSION")]
@@ -84,7 +96,13 @@ namespace API.Controllers
         public async Task<IActionResult> AssignPermission(int roleId, int PermissionId)
         {
             var result = await _mediator.Send(new AssignRolePermissionCommand(roleId, PermissionId));
-            return Ok(new { result.Success, Data = result, result.Message });
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
 
         [Authorize(Policy = "REVOKE_ROLE_PERMISSION")]
@@ -92,9 +110,14 @@ namespace API.Controllers
         public async Task<IActionResult> RevokeRolePermission(int roleId, int permissionId)
         {
             var result = await _mediator.Send(new RevokeRolePermissionCommand(roleId, permissionId));
-            return Ok(new { result.Success, Data = result, result.Message});
-        }
 
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+        }
 
         [HttpGet]
         [Authorize(Policy = "GET_ALL_ROLES")]
@@ -112,29 +135,22 @@ namespace API.Controllers
 
         public async Task<IActionResult> GetRoleById(int id)
         {
-            var query = new GetRoleByIdQuery(id);
-            var role = await _mediator.Send(query);
+            var result = await _mediator.Send(new GetRoleByIdQuery(id));
 
-            return Ok(new { Success = true, Data = role });
+            if (!result.IsSuccess)
+            {
+              return  StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new {Success = true, Data = result.Data ,Message = result.Message });
         }
 
-        [HttpGet("{roleId}/users")]
-        [Authorize(Policy = "VIEW_USERS_IN_ROLE")]
-        public async Task<IActionResult> GetUsersInRole(int roleId)
-        {
-            var query = new GetUsersInRoleQuery(roleId);
-            var result = await _mediator.Send(query);
-
-            // القاعدة 1: Response DTO
-            return Ok(new { Success = true, Data = result, Message = "تم جلب المستخدمين التابعين للدور بنجاح." });
-        }
-
+      
         [Authorize(Policy = "GET_PERMISSIONS_FOR_ROLE")]
         [HttpGet("{roleId}/permissions")]
         public async Task<IActionResult> GetPermissionsForRole(int roleId)
         {
-            var query = new GetPermissionsForRoleQuery(roleId);
-            var result = await _mediator.Send(query);
+            var result = await _mediator.Send(new GetPermissionsForRoleQuery(roleId));
             return Ok(new { Success = true, Data = result, Message = "تم جلب الصلاحيات التابعة للدور بنجاح." });
         }
 

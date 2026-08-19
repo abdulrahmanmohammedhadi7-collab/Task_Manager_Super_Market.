@@ -2,11 +2,7 @@
 using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Customers.Queries.GetAllCustomers
 {
@@ -21,9 +17,7 @@ namespace Application.Features.Customers.Queries.GetAllCustomers
 
         public async Task<IReadOnlyList<CustomerDto>> Handle(GetCustomersQuery request, CancellationToken cancellationToken)
         {
-            var customers = await _repository.GetAllAsync();
-
-            return customers.Select(c => new CustomerDto
+            return await _repository.GetAllAsync(c => new CustomerDto
             {
                 CustomerId = c.CustomerId,
                 Name = c.Name,
@@ -31,7 +25,9 @@ namespace Application.Features.Customers.Queries.GetAllCustomers
                 CurrentBalanceYER = c.CurrentBalanceYer,
                 CurrentBalanceSAR = c.CurrentBalanceSar,
                 IsActive = c.IsActive
-            }).ToList();
+            });
+
+           
         }
     }
 }

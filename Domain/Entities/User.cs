@@ -343,6 +343,6 @@ public partial class User
 
     public virtual ICollection<UserRole> UserRoleUserModifiedNavigations { get; set; } = new List<UserRole>();
 
-    public virtual ICollection<UserRole> UserRoleUsers { get; set; } = new List<UserRole>();
+    public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
 
 }

@@ -1,22 +1,23 @@
-﻿
+﻿using API.Requests;
 using API.Requests.changePasswordRequest;
 using API.Requests.CreateUserRequest;
 using API.Requests.LoginRequest;
 using API.Requests.Users;
-using Application.Features.Users.Commands.AssignUserRole;
 using Application.Features.Users.Commands.ChangePassword;
 using Application.Features.Users.Commands.CreateUser;
 using Application.Features.Users.Commands.DeactivateUser;
 using Application.Features.Users.Commands.ReactivateUser;
-using Application.Features.Users.Commands.RevokeUserRoles;
+using Application.Features.Users.Commands.ResetPassword;
 using Application.Features.Users.Commands.UpdateUser;
 using Application.Features.Users.Commands.UserLogin;
 using Application.Features.Users.Queries.GetAllUser;
-using Application.Features.Users.Queries.GetRolesForUser;
 using Application.Features.Users.Queries.GetUserDetailes;
+using Application.Features.Users.UserRoles.Commands.AssignUserRole;
+using Application.Features.Users.UserRoles.Commands.RevokeUserRoles;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using AuthorizeAttribute = Microsoft.AspNetCore.Authorization.AuthorizeAttribute;
 
 namespace API.Controllers
@@ -38,41 +39,50 @@ namespace API.Controllers
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
           
-            var command = new CreateUserCommand(request.Username, request.Password);
+            var result = await _mediator.Send(new CreateUserCommand(request.Username, request.Password));
 
-            var userId = await _mediator.Send(command);
-
-            return Ok(new
+            if (!result.IsSuccess)
             {
-                Success = true,
-                UserId = userId,
-                Message = "تم إنشاء المستخدم بنجاح"
-            });
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+
+            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data, Message = result.Message });
+
         }
 
 
-        [HttpPut("{id:int}")]
+        [HttpPut("{id}")]
         [Authorize(Policy = "UPDATE_USER")]
         public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserRequest request)
         {
-            var command = new UpdateUserCommand(id, request.Username);
-            var result = await _mediator.Send(command);
-            return Ok(new
+            var result = await _mediator.Send(new UpdateUserCommand(id, request.Username));
+
+            if (!result.IsSuccess)
             {
-                Success = true,
-                Message = "تم تعديل المستخدم بنجاح",
-                Data = result
-            });
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+
         }
 
         [AllowAnonymous]
         [HttpPost("login")]
+        [EnableRateLimiting("LoginPolicy")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            var command = new LoginCommand(request.Username, request.Password);
-            var response = await _mediator.Send(command);
+            var result = await _mediator.Send(new LoginCommand(request.Username, request.Password));
 
-            return Ok(new { Success = true, Data = response });
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+
+            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data ,Message = result.Message });
+
         }
 
 
@@ -82,11 +92,16 @@ namespace API.Controllers
 
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
         {
-            var command = new ChangePasswordCommand(request.OldPassword, request.NewPassword);
 
-            await _mediator.Send(command);
+         var result =  await _mediator.Send(new ChangePasswordCommand(request.OldPassword, request.NewPassword));
 
-            return Ok(new { Success = true, Message = "تم تغيير كلمة المرور بنجاح." });
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
 
      
@@ -94,11 +109,15 @@ namespace API.Controllers
         [Authorize(Policy = "DEACTIVATE_USER")]
         public async Task<IActionResult> DeactivateUser(int id)
         {
-            var command = new DeactivateUserCommand(id);
 
-            var response = await _mediator.Send(command);
+            var result = await _mediator.Send(new DeactivateUserCommand(id));
 
-            return Ok(new {  response.Success, response.Message});
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
 
 
@@ -107,29 +126,57 @@ namespace API.Controllers
         [Authorize(Policy = "REACTIVATE_USER")] 
         public async Task<IActionResult> ReactivateUser(int id)
         {
-            var command = new ReactivateUserCommand(id);
-            var result = await _mediator.Send(command);
-            return Ok(new { result.Success, result.Message});
+            var result = await _mediator.Send(new ReactivateUserCommand(id));
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
 
         [Authorize(Policy = "ASSIGN_ROLE")]
         [HttpPost("{userId}/roles/{roleId}")]
         public async Task<IActionResult> AssignRole(int userId, int roleId)
         {
-            var command = new AssignUserRoleCommand(userId, roleId);
-            var response = await _mediator.Send(command);
+            var result = await _mediator.Send(new AssignUserRoleCommand(userId, roleId));
 
-            return Ok(new { response.Success , response.Message, Data = response });
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
 
         [Authorize(Policy = "REVOKE_ROLE")]
-        [HttpDelete("{userId}/roles/{roleId}")]
+        [HttpPut("{userId}/roles/{roleId}")]
         public async Task<IActionResult> RevokeRole(int userId, int roleId)
         {
-            var command = new RevokeUserRoleCommand(userId, roleId);
-            var response = await _mediator.Send(command);
+            var result = await _mediator.Send(new RevokeUserRoleCommand(userId, roleId));
 
-            return Ok(new { response.Success,response.Message, Data = response });
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+
+        }
+
+        [Authorize(Policy = "RESET_USER_PASSWORD")]
+        [HttpPut("{id}/reset-password")]
+        public async Task<IActionResult> ResetPassword(int id, [FromBody] ResetPasswordRequest request)
+        {
+            var result = await _mediator.Send(new ResetPasswordCommand(id, request.NewPassword));
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return Ok(new { Success = true, Message = result.Message });
         }
 
 
@@ -154,14 +201,7 @@ namespace API.Controllers
             return Ok(new { Success = true, Data = userDetails });
         }
 
-        [Authorize(Policy = "GET_ROLES_FOR_USER")]
-        [HttpGet("{userId}/roles")]
-        public async Task<IActionResult> GetRolesForUser(int userId)
-        {
-            var query = new GetRolesForUserQuery(userId);
-            var roles = await _mediator.Send(query);
-            return Ok(new { Success = true, Data = roles });
-        }
+       
 
     }
 

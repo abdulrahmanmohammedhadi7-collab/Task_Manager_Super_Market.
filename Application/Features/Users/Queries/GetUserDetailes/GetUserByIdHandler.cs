@@ -1,12 +1,13 @@
-﻿using Application.DTOs;
-using Application.Exceptions;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using Application.Interfaces;
+using Application.Interfaces.Repositories;
 using Domain.Entities;
 using MediatR;
 
 namespace Application.Features.Users.Queries.GetUserDetailes;
 
-public class GetUserByIdHandler : IRequestHandler<GetUserByIdQuery, UserDetalisDto>
+public class GetUserByIdHandler : IRequestHandler<GetUserByIdQuery, Result<UserDetalisDto>>
 {
     private readonly IGenericRepository<User> _repository;
 
@@ -15,28 +16,34 @@ public class GetUserByIdHandler : IRequestHandler<GetUserByIdQuery, UserDetalisD
         _repository = repository;
     }
 
-    public async Task<UserDetalisDto> Handle(GetUserByIdQuery request, CancellationToken cancellationToken)
-    {
-        var user = await _repository.GetAsync(u => u.UserId == request.Id);
+    public async Task<Result<UserDetalisDto>> Handle(GetUserByIdQuery request, CancellationToken cancellationToken)
+    { 
 
-     
-        if (user == null)
-        {
-            throw new NotFoundException(nameof(User), request.Id);
-        }
+        var userDetails = await _repository.GetAsync(
+            predicate: u => u.UserId == request.Id, 
+            selector: u => new UserDetalisDto  
+            {
+                UserId = u.UserId,
+                Username = u.Username,
+                IsActive = u.IsActive,
+                LastLoginDate = u.LastLoginDate,
+                CreatedAt = u.CreatedAt,
+                LastModified = u.LastModified,
+                DeactivatedDate = u.DeactivatedDate,
 
-        return new UserDetalisDto
-        {
-            UserId = user.UserId,
-            Username = user.Username,
-            IsActive = user.IsActive,
-            LastLoginDate = user.LastLoginDate,
-            CreatedAt = user.CreatedAt,
-            CreatedBy = user.CreatedBy,
-            LastModified = user.LastModified,
-            UserModified = user.UserModified,
-            DeactivatedByUserId = user.DeactivatedByUserId,
-            DeactivatedDate = user.DeactivatedDate
-        };
+
+                  Roles = u.UserRoles
+                         .Where(ur => ur.IsActive == true && ur.Role.IsActive == true)
+                         .Select(ur => new UserRoleSummaryDto
+                         {
+                             RoleId = ur.RoleId,
+                             RoleName = ur.Role.RoleName
+                         }).ToList()
+            });
+
+        if (userDetails == null)
+            return Result<UserDetalisDto>.Failure("المستخدم غير موجود.", 404);
+
+        return Result<UserDetalisDto>.Success(userDetails);
     }
 }

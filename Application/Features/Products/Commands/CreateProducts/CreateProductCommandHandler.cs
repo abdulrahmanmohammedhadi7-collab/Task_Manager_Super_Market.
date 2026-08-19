@@ -1,15 +1,13 @@
-﻿using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
 
 
 namespace Application.Features.Products.Commands.CreateProducts
 {
-    public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand, int>
+    public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand, Result<int>>
     {
         private readonly IProductRepository _productRepo;
         private readonly ICurrentUserService _currentUser;
@@ -24,23 +22,20 @@ namespace Application.Features.Products.Commands.CreateProducts
             _TaxRepo = taxClass;
         }
 
-        public async Task<int> Handle(CreateProductCommand request, CancellationToken cancellationToken)
+        public async Task<Result<int>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
         {
             if (!await _productRepo.IsValidLeafCategoryAsync(request.CategoryId))
-                throw new BadRequestException("القسم المختار غير صالح أو موقوف أو ليس قسماً نهائياً.");
+                return Result<int>.Failure("القسم المختار غير صالح أو موقوف أو ليس قسماً نهائياً.");
 
             if (request.SupplierId.HasValue)
             {
-                bool isSupplierActive = await _supplierRepo.AnyAsync(c => c.SupplierId == request.SupplierId.Value && c.IsActive);
+                if (!await _supplierRepo.AnyAsync(c => c.SupplierId == request.SupplierId.Value && c.IsActive))
 
-                if (!isSupplierActive)
-                    throw new BadRequestException("المورد غير موجود أو موقوف.");
+                    return Result<int>.Failure("المورد غير موجود أو موقوف.");
             }
 
-            bool isTaxClassActive = await _TaxRepo.AnyAsync(t => t.TaxClassId == request.TaxClassId && t.IsActive);
-
-            if (!isTaxClassActive)
-                throw new BadRequestException("فئة الضريبة غير موجودة أو موقوفة.");
+            if (!await _TaxRepo.AnyAsync(t => t.TaxClassId == request.TaxClassId && t.IsActive))
+                return Result<int>.Failure("فئة الضريبة غير موجودة أو موقوفة.");
 
             var adminId = _currentUser.UserId;
 
@@ -52,7 +47,7 @@ namespace Application.Features.Products.Commands.CreateProducts
                 BaseCurrencyId = 1,
                 TaxClassId = request.TaxClassId,
                 MinStockLevel = request.MinStockLevel,
-                ImagePath = request.ImagePath,
+                ImagePath = string.IsNullOrWhiteSpace(request.ImagePath) ? null : request.ImagePath.Trim(), 
                 IsReturnable = request.IsReturnable,
                 IsQuickItem = request.IsQuickItem,
                 IsActive = true,
@@ -63,9 +58,9 @@ namespace Application.Features.Products.Commands.CreateProducts
             };
 
             await _productRepo.AddAsync(product);
-            await _productRepo.SaveChangesAsync(); 
+            await _productRepo.SaveChangesAsync();
 
-            return product.ProductId;
+            return Result<int>.Success(product.ProductId, 201);
         }
-    }
+    } 
 }

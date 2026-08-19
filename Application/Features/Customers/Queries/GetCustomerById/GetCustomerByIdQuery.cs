@@ -1,9 +1,10 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using MediatR;
 
 
 namespace Application.Features.Customers.Queries.GetCustomerById
 {
-    public record GetCustomerByIdQuery(int CustomerId) : IRequest<CustomerDetailsDto>;
+    public sealed record GetCustomerByIdQuery(int CustomerId) : IRequest<Result<CustomerDetailsDto>>;
 
 }

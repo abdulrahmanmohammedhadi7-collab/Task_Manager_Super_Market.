@@ -1,5 +1,4 @@
-﻿using Application.Interfaces.Models;
-
+﻿
 namespace Application.DTOs
 {
     public class CustomerDto

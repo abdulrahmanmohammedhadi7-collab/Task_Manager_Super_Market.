@@ -1,19 +1,13 @@
-﻿using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
-using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Numerics;
+
 
 namespace Application.Features.Suppliers.Commands.UpdateSuppliers
 {
 
-    public class UpdateSupplierCommandHandler : IRequestHandler<UpdateSupplierCommand, bool>
+    public class UpdateSupplierCommandHandler : IRequestHandler<UpdateSupplierCommand,Result<bool>>
     {
         private readonly ISupplierRepository _repository;
         private readonly ICurrentUserService _currentUserService;
@@ -26,36 +20,27 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
             _currentUserService = currentUserService;
         }
 
-        public async Task<bool> Handle(UpdateSupplierCommand request, CancellationToken cancellationToken)
+        public async Task<Result<bool>> Handle(UpdateSupplierCommand request, CancellationToken cancellationToken)
         {
             var supplier = await _repository.GetByIdAsync(request.SupplierId);
 
             if (supplier == null)
-                throw new NotFoundException(nameof(Supplier), request.SupplierId);
+                return Result<bool>.Failure("لا يمكن تعديل المورد لانه غير موجود", 404);
 
             if (!supplier.IsActive)
-            {
-                throw new ValidationException(new[]
-                {
-                    new ValidationFailure(
-                             "SupplierId",
-                                         "لا يمكن تعديل مورد معطل. قم بتفعيله أولاً.")
-                });
-            }
+                return Result<bool>.Failure("لا يمكن تعديل مورد معطل");
 
 
             supplier.Name = request.Name;
-            supplier.Phone = request.Phone;
-            supplier.Notes = request.Notes;
-
+            supplier.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+            supplier.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
             supplier.LastModified = DateTime.UtcNow;
             supplier.UserModified = _currentUserService.UserId;
 
 
-            await _repository.UpdateAsync(supplier);
             await _repository.SaveChangesAsync(); 
 
-            return true;
+            return Result<bool>.Success(true);
         }
     }
 }

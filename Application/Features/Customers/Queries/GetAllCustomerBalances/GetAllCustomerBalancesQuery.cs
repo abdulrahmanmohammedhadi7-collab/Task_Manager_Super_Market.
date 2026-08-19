@@ -4,5 +4,5 @@ using MediatR;
 
 namespace Application.Features.Customers.Queries.GetAllCustomerBalances
 {
-    public record GetAllCustomerBalancesQuery() : IRequest<IReadOnlyList<CustomerBalanceDto>>;
+    public sealed record GetAllCustomerBalancesQuery() : IRequest<IReadOnlyList<CustomerBalanceDto>>;
 }

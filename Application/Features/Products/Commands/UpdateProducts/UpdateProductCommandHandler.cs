@@ -1,13 +1,11 @@
-﻿using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using MediatR;
-using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
+
 namespace Application.Features.Products.Commands.UpdateProducts
 {
-    public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand, bool>
+    public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand, Result<bool>>
     {
         private readonly IProductRepository _productRepo;
         private readonly ICurrentUserService _currentUser;
@@ -22,54 +20,56 @@ namespace Application.Features.Products.Commands.UpdateProducts
             _TaxRepo = taxClass;
         }
 
-        public async Task<bool> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
+        public async Task<Result<bool>> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
         {
             var product = await _productRepo.GetByIdAsync(request.ProductId);
 
             if (product == null)
-                throw new NotFoundException(nameof(Product), request.ProductId);
+                return Result<bool>.Failure("لا يمكن تعديل المنتج لانه غير موجود", 404);
 
             if (!product.IsActive)
-            {
-                throw new BadRequestException("لا يمكن تعديل منتج معطل. قم بتفعيله أولاً.");
-            }
+                return Result<bool>.Failure("لا يمكن تعديل منتج معطل. قم بتفعيله أولاً.");
 
-            bool isLeaf = await _productRepo.IsValidLeafCategoryAsync(request.CategoryId);
-            if (!isLeaf)
+            bool isChangingCategory = product.CategoryId != request.CategoryId;
+            bool isChangingSupplier = product.SupplierId != request.SupplierId;
+            bool isChangingTaxClass = product.TaxClassId != request.TaxClassId;
+
+            if (isChangingCategory)
             {
-                throw new BadRequestException("القسم المختار غير صالح أو موقوف أو ليس قسماً نهائياً.");
+                if (!await _productRepo.IsValidLeafCategoryAsync(request.CategoryId))
+                    return Result<bool>.Failure("القسم المختار غير صالح أو موقوف أو ليس قسماً نهائياً.");
             }
 
             // 2. 🛡️ فحص المورد (إن وُجد)
-            if (request.SupplierId.HasValue)
+            if (isChangingSupplier && request.SupplierId.HasValue)
             {
-                bool isSupplierActive = await _supplierRepo.AnyAsync(c => c.SupplierId == request.SupplierId.Value && c.IsActive);
-                if (!isSupplierActive)
-                    throw new BadRequestException(" المورد موقوف او غير موجود .");
+                if (!await _supplierRepo.AnyAsync(c => c.SupplierId == request.SupplierId.Value && c.IsActive))            
+                    return Result<bool>.Failure(" المورد موقوف او غير موجود .",404);
             }
 
             // 3. 🛡️ فحص فئة الضريبة
-            bool isTaxClassActive = await _TaxRepo.AnyAsync(c => c.TaxClassId == request.TaxClassId && c.IsActive);
-            if (!isTaxClassActive)
-                throw new BadRequestException("فئة الضريبة المختارة موقوفة أو غير موجودة.");
-
+            if (isChangingTaxClass)
+            {
+                if (!await _TaxRepo.AnyAsync(c => c.TaxClassId == request.TaxClassId && c.IsActive))
+                    return Result<bool>.Failure("فئة الضريبة المختارة موقوفة أو غير موجودة.",404);
+            }
 
             product.Name = request.Name.Trim();
             product.CategoryId = request.CategoryId;
             product.SupplierId = request.SupplierId;
             product.TaxClassId = request.TaxClassId;
             product.MinStockLevel = request.MinStockLevel;
-            product.ImagePath = request.ImagePath;
+            product.ImagePath = string.IsNullOrWhiteSpace(request.ImagePath) ? null : request.ImagePath.Trim();
             product.IsReturnable = request.IsReturnable;
             product.IsQuickItem = request.IsQuickItem;
 
             product.LastModified = DateTime.UtcNow;
             product.UserModified = _currentUser.UserId;
 
-            await _productRepo.UpdateAsync(product);
             await _productRepo.SaveChangesAsync();
 
-            return true;
+            return Result<bool>.Success(true); 
+
         }
     }
 }

@@ -1,11 +1,9 @@
 ﻿using API._ٌRequests;
-using Application.Features.Currencies.Commands.CreateCurrency;
-using Application.Features.Currencies.Commands.DeactivateCurrency;
-using Application.Features.Currencies.Commands.ReactivateCurrency;
-using Application.Features.Currencies.Commands.UpdateCurrency;
+using Application.Features.Currencies.ExchangeRates.Commands.AddExchangeRate;
+using Application.Features.Currencies.ExchangeRates.Queries.GetCurrentExchangeRates;
+using Application.Features.Currencies.ExchangeRates.Queries.GetExchangeRateHistory;
 using Application.Features.Currencies.Queries.GetBaseCurrency;
 using Application.Features.Currencies.Queries.GetCurrencies;
-using Application.Features.Currencies.Queries.GetCurrencyById;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,67 +15,68 @@ public class CurrenciesController : ControllerBase
     private readonly IMediator _mediator;
     public CurrenciesController(IMediator mediator) => _mediator = mediator;
 
-    [Authorize(Policy = "CREATE_CURRENCY")] 
-    [HttpPost]
-    public async Task<IActionResult> CreateCurrency([FromBody] CreateCurrencyRequest request)
-    {
-        var command = new CreateCurrencyCommand(request.CurrencyCode, request.CurrencyName, request.Symbol);
-        var currencyId = await _mediator.Send(command);
-        return Ok(new { Success = true, Message = "تم إضافة العملة بنجاح.", Data = currencyId });
-    }
 
-    [Authorize(Policy = "UPDATE_CURRENCY")]
-    [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateCurrency(int id, [FromBody] UpdateCurrencyRequest request)
-    {
-        var command = new UpdateCurrencyCommand(id, request.CurrencyCode, request.CurrencyName, request.Symbol);
-        await _mediator.Send(command);
-        return Ok(new { Success = true, Message = "تم تعديل العملة بنجاح." });
-    }
+    // ==========================================
+    // 1️⃣ استعلامات العملة (Currency Queries)
+    // ==========================================
 
-
-    [Authorize(Policy = "DEACTIVATE_CURRENCY")]
-    [HttpPut("{id}/deactivate")]
-    public async Task<IActionResult> DeactivateCurrency(int id)
-    {
-        var command = new DeactivateCurrencyCommand(id);
-        var response = await _mediator.Send(command);
-
-        // نرجع כود 200 OK עם הـ Message الذكية القادمة מن הـ Handler
-        return Ok(new {  response.Success,response.Message});
-    }
-
-    [Authorize(Policy = "REACTIVATE_CURRENCY")]
-    [HttpPut("{id}/reactivate")]
-    public async Task<IActionResult> ReactivateCurrency(int id)
-    {
-        var command = new ReactivateCurrencyCommand(id);
-        var response = await _mediator.Send(command);
-
-        return Ok(new {response.Success,response.Message });
-    }
-
-    [Authorize(Policy = "VIEW_CURRENCIES")]
     [HttpGet]
+    [Authorize]
     public async Task<IActionResult> GetCurrencies() 
     {
         var result = await _mediator.Send(new GetCurrenciesQuery());
         return Ok(new { Success = true, Data = result });
     }
 
-    [Authorize(Policy = "VIEW_CURRENCY_DETAILS")]
-    [HttpGet("{id:int}")] // הـ ID كـ Parameter
-    public async Task<IActionResult> GetCurrencyById(int id)
-    {
-        var result = await _mediator.Send(new GetCurrencyByIdQuery(id));
-        return Ok(new { Success = true, Data = result });
-    }
-
+    [HttpGet("base")]
     [Authorize]
-    [HttpGet("base")] 
     public async Task<IActionResult> GetBaseCurrency()
     {
         var result = await _mediator.Send(new GetBaseCurrencyQuery());
-        return Ok(new { Success = true, Data = result });
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+        return StatusCode(result.StatusCode, new { Success = true, Data = result.Data, Message = result.Message });
     }
+
+    // ==========================================
+    // 2️⃣ عمليات واستعلامات أسعار الصرف (Exchange Rate Sub-Resource)
+    // ==========================================
+
+    [HttpPost("{currencyId:int}/exchange-rates")]
+    [Authorize(Policy = "ADD_EXCHANGE_RATE")]
+    public async Task<IActionResult> AddExchangeRate([FromBody] AddExchangeRateRequest request)
+    {
+        var command = new AddExchangeRateCommand(request.CurrencyId, request.RateToLocal);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+        return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+    }
+
+
+    [HttpGet("exchange-rates/current")]
+    [Authorize]
+    public async Task<IActionResult> GetCurrentRates()
+    {
+        var result = await _mediator.Send(new GetCurrentExchangeRatesQuery());
+        return Ok(new { Success = true, Data = result, Message = "تم جلب أسعار الصرف الحالية بنجاح." });
+    }
+
+
+    [HttpGet("{currencyId:int}/exchange-rates/history")]
+    [Authorize(Policy = "VIEW_RATE_HISTORY")]
+    public async Task<IActionResult> GetHistory(int currencyId)
+    {
+        var query = new GetExchangeRateHistoryQuery(currencyId);
+        var result = await _mediator.Send(query);
+        return Ok(new { Success = true, Data = result, Message = "تم جلب سجل أسعار الصرف بنجاح." });
+    }
+
 }

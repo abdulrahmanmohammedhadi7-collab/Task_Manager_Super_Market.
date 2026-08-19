@@ -1,12 +1,13 @@
-﻿using Application.DTOs;
-using Application.Exceptions; 
+﻿using Application.Common.Models;
+using Application.DTOs;
 using Application.Interfaces;
+using Application.Interfaces.Repositories;
 using Domain.Entities;
 using MediatR;
 
 namespace Application.Features.Roles.Queries.GetRoleById;
 
-public class GetRoleByIdHandler : IRequestHandler<GetRoleByIdQuery, RoleDetalisDto>
+public class GetRoleByIdHandler : IRequestHandler<GetRoleByIdQuery,Result<RoleDetalisDto>>
 {
     private readonly IGenericRepository<Role> _repository;
 
@@ -15,27 +16,39 @@ public class GetRoleByIdHandler : IRequestHandler<GetRoleByIdQuery, RoleDetalisD
         _repository = repository;
     }
 
-    public async Task<RoleDetalisDto> Handle(GetRoleByIdQuery request, CancellationToken cancellationToken)
+    public async Task<Result<RoleDetalisDto>> Handle(GetRoleByIdQuery request, CancellationToken cancellationToken)
     {
 
-        var role = await _repository.GetAsync(r => r.RoleId == request.RoleId);
+        var role = await _repository.GetAsync( 
+            
+           predicate: u => u.RoleId == request.RoleId,
+           selector : r => new RoleDetalisDto
+           {
+               RoleId = r.RoleId,
+               RoleName = r.RoleName,
+               IsActive = r.IsActive,
+               CreatedAt = r.CreatedAt,
+               CreatedBy = r.CreatedBy,
+               LastModified = r.LastModified,
+               UserModified = r.UserModified,
+               DeactivatedByUserId = r.DeactivatedByUserId,
+               DeactivatedDate = r.DeactivatedDate,
+
+
+               Users = r.UserRoles
+                             .Where(ur => ur.IsActive == true && ur.User.IsActive == true)
+                             .Select(ur => new UserInRoleDto
+                             {
+                                 UserId = ur.UserId,
+                                 Username = ur.User.Username,
+                                 AssignedAt = ur.CreatedAt
+                             }).ToList()
+
+           });
 
         if (role == null)
-        {
-            throw new NotFoundException(nameof(Role), request.RoleId);
-        }
+            return Result<RoleDetalisDto>.Failure("لا يمكن جلب تفاصيل الدور لانه غير موجود", 404);
 
-        return new RoleDetalisDto
-        {
-            RoleId = role.RoleId,
-            RoleName = role.RoleName,
-            IsActive = role.IsActive,
-            CreatedAt = role.CreatedAt,
-            CreatedBy = role.CreatedBy,
-            LastModified = role.LastModified,
-            UserModified = role.UserModified,
-            DeactivatedByUserId = role.DeactivatedByUserId,
-            DeactivatedDate = role.DeactivatedDate
-        };
+        return Result<RoleDetalisDto>.Success(role);
     }
 }

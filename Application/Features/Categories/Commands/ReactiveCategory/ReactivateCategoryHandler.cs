@@ -1,15 +1,11 @@
-﻿using Application.DTOs;
-using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
-using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
 
 
 namespace Application.Features.Categories.Commands.ReactiveCategory
 {
-    public class ReactivateCategoryHandler : IRequestHandler<ReactivateCategoryCommand, ActionResponse>
+    public class ReactivateCategoryHandler : IRequestHandler<ReactivateCategoryCommand, Result<bool>>
     {
         private readonly ICategoryRepository _repository;
         private readonly ICurrentUserService _currentUserService;
@@ -19,42 +15,28 @@ namespace Application.Features.Categories.Commands.ReactiveCategory
             _repository = repository;
             _currentUserService = currentUserService;
         }
-        public async Task<ActionResponse> Handle(ReactivateCategoryCommand request, CancellationToken cancellationToken)
+        public async Task<Result<bool>> Handle(ReactivateCategoryCommand request, CancellationToken cancellationToken)
         {
             var category = await _repository.GetByIdAsync(request.CategoryId);
 
             if (category == null)
-                throw new NotFoundException(nameof(Category), request.CategoryId);
+                return Result<bool>.Failure("لا يمكن تفعيل القسم لانه غير موجود", 404);
 
             if (category.IsActive == true)
             {
+                return Result<bool>.SuccessWithNote(true, wasAlreadyInState : true, "القسم مفعل مسبقا");
 
-                return new ActionResponse
-                {
-                    Success = true,
-                    WasAlreadyInRequestedState = true,
-                    Message = "القسم مفعل مسبقا"
-                };
             }
 
             // 🌟  هل القسم يمتلك أباً؟ إذا نعم، يجب أن نتأكد أن الأب مفعل
             if (category.ParentCategoryId.HasValue)
             {
-                var parentCategory = await _repository.GetByIdAsync(category.ParentCategoryId.Value);
+                bool isParentActive = await _repository.AnyAsync(c =>
+                    c.CategoryId == category.ParentCategoryId.Value && c.IsActive == true);
 
-                if (parentCategory == null)
+                if (!isParentActive)
                 {
-                    throw new NotFoundException(
-                       nameof(Category),
-                        "القسم الأساسي غير موجود."
-                    );
-                }
-
-                if (!parentCategory.IsActive)
-                {
-                    throw new BadRequestException(
-                        $"لا يمكن تفعيل هذا القسم لأن قسمه الأساسي معطل. قم بتفعيل القسم الأساسي أولاً."
-                    );
+                    return Result<bool>.Failure("لا يمكن تفعيل هذا القسم لأن قسمه الأساسي غير موجود أو معطل. قم بتفعيله أولاً.");
                 }
             }
 
@@ -65,16 +47,9 @@ namespace Application.Features.Categories.Commands.ReactiveCategory
             category.LastModified = DateTime.UtcNow;
             category.UserModified = _currentUserService.UserId;
 
-            await _repository.UpdateAsync(category);
             await _repository.SaveChangesAsync();
 
-
-            return new ActionResponse
-            {
-                Success = true,
-                WasAlreadyInRequestedState = false,
-                Message = "تم اعادة تفعيل القسم بنجاح"
-            };
+            return Result<bool>.Success(true);
         }
     }
 }

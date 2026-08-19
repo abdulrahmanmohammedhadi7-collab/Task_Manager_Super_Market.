@@ -1,15 +1,12 @@
-﻿using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
-using Application.Interfaces.Security; // مسار הـ IPasswordHasher
+using Application.Interfaces.Security; 
 using Domain.Entities;
-using FV = FluentValidation;
-using FVResults = FluentValidation.Results;
 using MediatR;
-using System.ComponentModel.DataAnnotations;
 
 namespace Application.Features.Users.Commands.ChangePassword;
 
-public class ChangePasswordHandler : IRequestHandler<ChangePasswordCommand, bool>
+public class ChangePasswordHandler : IRequestHandler<ChangePasswordCommand,Result<bool>>
 {
     private readonly IGenericRepository<User> _repository;
     private readonly IPasswordHasher _passwordHasher;
@@ -25,18 +22,21 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordCommand, bool
         _currentUserService = currentUserService;
     }
 
-    public async Task<bool> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
+    public async Task<Result<bool>> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
     {
         int currentUserId = _currentUserService.UserId;
 
         var user = await _repository.GetByIdAsync(currentUserId);
-        if (user == null || !user.IsActive)
-            throw new UnauthorizedAccessException("الحساب غير موجود أو تم إيقافه.");
+
+        if (user == null)
+           return Result<bool>.Failure("لا يمكن تغيير كلمة السر لان المستخدم غير موجود",404);
+
+        if (!user.IsActive)
+            return Result<bool>.Failure("لا يمكن تغيير كلمة السر لان المستخدم معطل");
 
         // 3. التحقق من أن كلمة المرور "القديمة" صحيحة
-        bool isOldPasswordValid = _passwordHasher.VerifyPassword(request.OldPassword, user.PasswordHash);
-        if (!isOldPasswordValid)
-            throw new BadRequestException("كلمة المرور الحالية غير صحيحة.");
+        if (!_passwordHasher.VerifyPassword(request.OldPassword, user.PasswordHash))
+            return Result<bool>.Failure("كلمة المرور الحالية غير صحيحة.");
 
         // 4. تشفير كلمة المرور "الجديدة" وحفظها
         user.PasswordHash = _passwordHasher.HashPassword(request.NewPassword);
@@ -46,9 +46,8 @@ public class ChangePasswordHandler : IRequestHandler<ChangePasswordCommand, bool
         user.UserModified = currentUserId;
 
         // 6. حفظ التغييرات
-        await _repository.UpdateAsync(user);
         await _repository.SaveChangesAsync();
 
-        return true;
+        return Result<bool>.Success(true);
     }
 }

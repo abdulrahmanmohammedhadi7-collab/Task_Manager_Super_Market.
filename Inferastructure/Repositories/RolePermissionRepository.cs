@@ -11,18 +11,6 @@ public class RolePermissionRepository : GenericRepository<RolePermission>, IRole
     public RolePermissionRepository(AppDbContext dbContext) : base(dbContext)
     {
     }
-
-    //used in Permission class
-    public async Task<bool> IsPermissionInUseAsync(int permissionId)
-    {
-        return await _dbSet.AsNoTracking()
-            .AnyAsync(rp =>
-                rp.PermissionId == permissionId &&
-                rp.IsActive == true &&
-                rp.Role.IsActive == true);
-    }
-
-    //used in Login Class
     public async Task<List<string>> GetPermissionCodesForUserAsync(int userId)
     {
         // رحلة بحث ذكية من المستخدم -> إلى الدور -> إلى الصلاحية
@@ -39,39 +27,5 @@ public class RolePermissionRepository : GenericRepository<RolePermission>, IRole
             .ToListAsync();
     }
 
-    public async Task<RolePermission?> GetRolePermissionAsync(int roleId, int permissionId)
-    {
 
-        return await _dbContext.RolePermissions
-            .FirstOrDefaultAsync(rp => rp.RoleId == roleId && rp.PermissionId == permissionId);
-    }
-
-    // used in Role Class
-    public async Task<IReadOnlyList<PermissionSummaryDto>> GetPermissionsForRoleDtoAsync(int roleId)
-    {
-        return await _dbContext.RolePermissions
-            .AsNoTracking()
-            .Where(rp => rp.RoleId == roleId && rp.IsActive == true && rp.Permission.IsActive == true) 
-            .Select(rp => new PermissionSummaryDto
-            {
-                PermissionId = rp.PermissionId,
-                PermissionCode = rp.Permission.PermissionCode,
-                Description = rp.Permission.Description
-            })
-            .ToListAsync();
-    }
-
-    // used in Permission Class
-    public async Task<IReadOnlyList<RoleSummaryDto>> GetRolesForPermissionDtoAsync(int permissionId)
-    {
-        return await _dbContext.RolePermissions
-            .AsNoTracking()
-            .Where(rp => rp.PermissionId == permissionId && rp.IsActive == true && rp.Role.IsActive == true)
-            .Select(rp => new RoleSummaryDto
-            {
-                RoleId = rp.RoleId,
-                RoleName = rp.Role.RoleName
-            })
-            .ToListAsync();
-    }
 }

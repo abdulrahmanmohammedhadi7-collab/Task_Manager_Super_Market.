@@ -1,6 +1,4 @@
-﻿using Application.DTOs;
-using Application.Exceptions; 
-using Application.Features.Users.Commands.UserLogin;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Application.Interfaces.Security;
@@ -9,15 +7,15 @@ using MediatR;
 
 namespace Application.Features.Users.Commands.UserLogin;
 
-public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
+public class LoginCommandHandler : IRequestHandler<LoginCommand, Result<LoginResponse>>
 {
-    private readonly IUserRepository _userRepository;
+    private readonly IGenericRepository<User> _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IRolePermissionRepository _RolePermissionRepository; 
     private readonly IJwtProvider _jwtProvider;
 
     public LoginCommandHandler(
-        IUserRepository userRepository,
+         IGenericRepository<User> userRepository,
         IRolePermissionRepository RolePermission_Repository,
         IPasswordHasher passwordHasher,
         IJwtProvider jwtProvider)
@@ -28,16 +26,16 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         _jwtProvider = jwtProvider;
     }
 
-    public async Task<LoginResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
+    public async Task<Result<LoginResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
 
-        var user = await _userRepository.GetUserByUsernameAsync(request.Username.Trim());
+        var user = await _userRepository.GetTrackedAsync(u => u.Username == request.Username.Trim());
 
         if (user == null)
-            throw new UnauthorizedException("اسم المستخدم أو كلمة المرور غير صحيحة.");
+           return Result<LoginResponse>.Failure("اسم المستخدم أو كلمة المرور غير صحيحة.",404);
 
         if (!user.IsActive)
-            throw new UnauthorizedException("هذا الحساب موقوف. يرجى مراجعة الإدارة.");
+            return Result<LoginResponse>.Failure("هذا الحساب موقوف. يرجى مراجعة الإدارة.");
 
         bool isPasswordValid = _passwordHasher.VerifyPassword(request.Password, user.PasswordHash);
 
@@ -49,11 +47,11 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
             {
                 user.IsActive = false;
                 await _userRepository.SaveChangesAsync();
-                throw new UnauthorizedException("تم حظر الحساب لتجاوز الحد المسموح من المحاولات الخاطئة. راجع الإدارة.");
+                return Result<LoginResponse>.Failure("تم حظر الحساب لتجاوز الحد المسموح من المحاولات الخاطئة. راجع الإدارة.",403);
             }
 
             await _userRepository.SaveChangesAsync();
-            throw new UnauthorizedException("اسم المستخدم أو كلمة المرور غير صحيحة.");
+            return Result<LoginResponse>.Failure("اسم المستخدم أو كلمة المرور غير صحيحة.",404);
         }
 
 
@@ -67,12 +65,14 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         // 6. توليد التوكن
         string token = _jwtProvider.GenerateToken(user, user_Permissions);
 
-        return new LoginResponse
+        var loginresponse = new LoginResponse
         {
             Token = token,
             ExpiresInMinutes = 720, // 12 ساعة
             Username = user.Username,
             Permissions = user_Permissions
         };
+
+        return Result<LoginResponse>.Success(loginresponse);
     }
 }

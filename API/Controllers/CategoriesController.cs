@@ -1,5 +1,6 @@
 ﻿using API.Requests;
 using API.Requests.Categories;
+using Application.Common.Models;
 using Application.Features.Categories.Commands.CreateCategory;
 using Application.Features.Categories.Commands.DeactivateCategory;
 using Application.Features.Categories.Commands.ReactiveCategory;
@@ -34,11 +35,15 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> CreateCategory([FromBody] CreateCategoryRequest request)
     {
         var command = new CreateCategoryCommand(request.Name, request.ParentCategoryId);
+   
+        var result = await _mediator.Send(command);
 
-      
-        var response = await _mediator.Send(command);
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
 
-        return Ok(new {Success = true, CategoryId = response, Message = "تم إنشاء القسم بنجاح"}); ;
+        return StatusCode(result.StatusCode,new { Success = true, CategoryId = result.Data, Message = result.Message}); ;
     }
 
 
@@ -51,7 +56,12 @@ public class CategoriesController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return Ok(new{Success = true, Data = result,Message = "تم تعديل القسم بنجاح"   });
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+        return StatusCode(result.StatusCode, new{ Success = true, Message = result.Message });
     }
 
     [Authorize(Policy = "REACTIVATE_CATEGORY")]
@@ -59,9 +69,13 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> ReactivateCategory(int id)
     {
         var command = new ReactivateCategoryCommand(id);
-        var response = await _mediator.Send(command);
+        var result = await _mediator.Send(command);
 
-        return Ok(new { response.Success, response.Message });
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+        return StatusCode(result.StatusCode, new { Success = true, Message = result.Message});
     }
 
     [Authorize(Policy = "DEACTIVATE_CATEGORY")]
@@ -69,9 +83,13 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> DeactivateCategory(int id)
     {
         var command = new DeactivateCategoryCommand(id);
-        var response =  await _mediator.Send(command);
+        var result =  await _mediator.Send(command);
 
-        return Ok(new { response.Success,response.Message });
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+        return StatusCode(result.StatusCode,new { Success = true, Message = result.Message});
     }
 
     [Authorize(Policy = "GET_LEAF_CATEGORIES")]
@@ -119,13 +137,14 @@ public class CategoriesController : ControllerBase
     {
         var query = new GetCategoryByIdQuery(id);
 
-        var category = await _mediator.Send(query);
+        var result = await _mediator.Send(query);
 
-        return Ok(new
+        if (!result.IsSuccess)
         {
-            Success = true,
-            Data = category
-        });
+            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+        }
+
+        return StatusCode(result.StatusCode,new { Success = true, Data = result.Data, Message = result.Message });
     }
  
 

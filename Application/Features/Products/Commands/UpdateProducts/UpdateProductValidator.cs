@@ -1,10 +1,6 @@
 ﻿using Application.Interfaces.Repositories;
 using FluentValidation;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Products.Commands.UpdateProducts
 {
@@ -16,35 +12,43 @@ namespace Application.Features.Products.Commands.UpdateProducts
         {
             _repo = repo;
 
+            CascadeMode = CascadeMode.StopOnFirstFailure;
+
             RuleFor(x => x.ProductId)
             .GreaterThan(0)
             .WithMessage("رقم المنتج غير صالح.");
 
+
             RuleFor(x => x.Name)
-                .NotEmpty()
-                .WithMessage("اسم المنتج مطلوب.")
-                .MinimumLength(3)
-                .WithMessage("اسم المنتج يجب ألا يقل عن 3 أحرف.")
-                .MaximumLength(200)
-                .WithMessage("اسم المنتج يجب ألا يتجاوز 200 حرف.");
+              .NotEmpty().WithMessage("اسم المنتج مطلوب.")
+              .Must(name => name.Trim().Length >= 3).WithMessage("اسم المنتج يجب أن الا يقل عن 3 احرف.")
+              .MaximumLength(200).WithMessage("اسم المنتج لا يجب ان يتعدا 200 حرفا")
+              .Must(name => !name.Contains("  ")).WithMessage("اسم المنتج لا يجب أن يحتوي على مسافتين متتاليتين.");
+
 
             RuleFor(x => x.CategoryId)
-                .GreaterThan(0)
-                .WithMessage("يجب اختيار قسم صالح للمنتج.");
+                .GreaterThan(0).WithMessage("يجب اختيار قسم صالح للمنتج.");
 
             RuleFor(x => x.TaxClassId)
-                .GreaterThan(0)
-                .WithMessage("يجب اختيار نوع ضريبي صحيح.");
+                .GreaterThan(0).WithMessage("يجب اختيار نوع ضريبي صحيح.");
 
             RuleFor(x => x.MinStockLevel)
-                .GreaterThanOrEqualTo(0)
-                .WithMessage("الحد الأدنى للمخزون لا يمكن أن يكون أقل من صفر.");
+                .GreaterThanOrEqualTo(0).WithMessage("الحد الأدنى للمخزون لا يمكن أن يكون أقل من صفر.");
+
+            RuleFor(x => x.SupplierId)
+         .GreaterThan(0).When(x => x.SupplierId.HasValue)
+         .WithMessage("إذا تم تحديد مورد، يجب إرسال رقم مورد صحيح أكبر من صفر. إذا لم يوجد مورد، أرسل القيمة Null.");
+
 
 
             RuleFor(x => x)
-                .MustAsync(async (cmd, ct) => await _repo.IsProductNameUniqueAsync(cmd.Name, cmd.SupplierId, cmd.ProductId))
+                .MustAsync(async (cmd, ct) =>
+                    !await _repo.AnyAsync(p =>
+                        p.Name == cmd.Name.Trim() &&
+                        p.IsActive == true &&
+                        p.ProductId != cmd.ProductId)) 
                 .WithName("Name")
-                .WithMessage("يوجد منتج بنفس الاسم لهذا المورد مسبقاً.");
+                .WithMessage(cmd => $"اسم المنتج '{cmd.Name}' مُستخدم لمنتج آخر نشط.");
         }
     }
 }

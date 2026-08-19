@@ -1,11 +1,7 @@
-﻿using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Application.Common.Models;
+using MediatR;
 
 namespace Application.Features.Suppliers.Commands.CreateSuppliers
 {
-    public record CreateSupplierCommand(string Name, string? Phone, string? Notes) : IRequest<int>;
+    public sealed record CreateSupplierCommand(string Name, string? Phone, string? Notes) : IRequest<Result<int>>;
 }

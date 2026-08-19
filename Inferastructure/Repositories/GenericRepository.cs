@@ -3,7 +3,6 @@ using Application.Interfaces;
 using Inferastructure.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
 using System.Linq.Expressions;
 
 namespace Inferastructure.Repositories
@@ -18,27 +17,33 @@ namespace Inferastructure.Repositories
             _dbContext = dbContext;
             _dbSet = _dbContext.Set<T>();
         }
-        public async Task<IReadOnlyList<T>> GetAllAsync(bool trackChanges = false)
+        public async Task<IReadOnlyList<TResult>> GetAllAsync<TResult>(Expression<Func<T, TResult>> selector, Expression<Func<T, bool>>? predicate = null, Func<IQueryable<T>, IOrderedQueryable<T>>? orderBy = null)
         {
+            var query = _dbSet.AsNoTracking();
 
-            IQueryable<T> query = _dbSet;
-
-            if (!trackChanges)
+            if (predicate != null)
             {
-                query = query.AsNoTracking();
+                query = query.Where(predicate);
             }
 
-            return await query.ToListAsync();
+            if (orderBy != null)
+            {
+                query = orderBy(query);
+            }
+
+            return await query.Select(selector).ToListAsync();
         }
         public async Task<T?> GetByIdAsync(int id)
         {
             return await _dbSet.FindAsync(id);
         }
-        public async Task<T?> GetAsync(Expression<Func<T, bool>> predicate)
+        public async Task<TResult?> GetAsync<TResult>(Expression<Func<T, bool>> predicate, Expression<Func<T, TResult>> selector)
         {
-            return await _dbSet 
-         .AsNoTracking()
-         .FirstOrDefaultAsync(predicate);
+            return await _dbSet
+                .AsNoTracking()
+                .Where(predicate)
+                .Select(selector)
+                .FirstOrDefaultAsync();
         }
         public async Task<T> AddAsync(T entity)
         {
@@ -69,12 +74,22 @@ namespace Inferastructure.Repositories
             }
         }
 
-
         public async Task<bool> AnyAsync(Expression<Func<T, bool>> predicate)
         {
-          
+
             return await _dbSet.AsNoTracking().AnyAsync(predicate);
         }
-     
+
+        public async Task<T?> GetTrackedAsync(Expression<Func<T, bool>> predicate)
+        {
+            return await _dbSet.FirstOrDefaultAsync(predicate);
+
+
+        }
+
+        public async Task<List<T>> GetListTrackedAsync(Expression<Func<T, bool>> predicate)
+        {
+            return await _dbSet.Where(predicate).ToListAsync();
+        }
     }
 }

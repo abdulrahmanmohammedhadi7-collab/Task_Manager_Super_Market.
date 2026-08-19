@@ -1,4 +1,4 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
 using MediatR;
 namespace Application.Features.Roles.Commands.DeactivateRole;
-public record DeactivateRoleCommand(int RoleId) : IRequest<ActionResponse>;
+public sealed record DeactivateRoleCommand(int RoleId) : IRequest<Result<bool>>;

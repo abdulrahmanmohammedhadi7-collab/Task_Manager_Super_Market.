@@ -1,24 +1,21 @@
-﻿using Application.Interfaces;
+﻿using Application.Common.Models;
+using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Customers.Commands.CreateCustomers
 {
 
-    public class CreateCustomerCommandHandler : IRequestHandler<CreateCustomerCommand, int>
+    public class CreateCustomerCommandHandler : IRequestHandler<CreateCustomerCommand,Result<int>>
     {
         private readonly ICustomerRepository _repo;
-        private readonly ICurrentUserService _user; // 👈 الجاسوس
+        private readonly ICurrentUserService _user; 
 
         public CreateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
         { _repo = repo; _user = user; }
 
-        public async Task<int> Handle(CreateCustomerCommand request, CancellationToken cancellationToken)
+        public async Task<Result<int>> Handle(CreateCustomerCommand request, CancellationToken cancellationToken)
         {
             var adminId = _user.UserId;
 
@@ -43,9 +40,9 @@ namespace Application.Features.Customers.Commands.CreateCustomers
             };
 
             await _repo.AddAsync(customer);
-            await _repo.SaveChangesAsync(); // 👈 الحفظ
+            await _repo.SaveChangesAsync(); 
 
-            return customer.CustomerId;
+            return Result<int>.Success(customer.CustomerId);
         }
     }
 }

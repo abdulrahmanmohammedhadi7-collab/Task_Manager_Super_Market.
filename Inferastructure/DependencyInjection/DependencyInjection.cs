@@ -30,9 +30,12 @@ namespace Inferastructure.DependencyInjection
                 options.UseSqlServer(
                     configuration.GetConnectionString("DefaultConnection")));
 
+            // ========================================================
+            // 🛡️ إعدادات حماية وقراءة التوكن (JWT Authentication)
+            // ========================================================
 
-            // 🌟 الكود الذي سيعلم السيرفر كيف يفهم التوكن (JWT)
-            var secretKey = configuration["Jwt:Secret"]; // نفس المفتاح الذي صنعنا به التوكن
+            var secretKey = configuration["Jwt:Secret"];// جلب المفتاح السري لفك التشفير من ملف الإعدادات
+
 
             services.AddAuthentication(options =>
             {
@@ -44,43 +47,37 @@ namespace Inferastructure.DependencyInjection
             {
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true, // 🌟 أهم شرط: يرفض التوكن إذا انتهى وقته!
-                    ValidateIssuerSigningKey = true, // يتأكد أن التوكن لم يتم تزويره من هاكر
+                    ValidateIssuer = true,           // هل السيرفر الذي أصدر التوكن موثوق؟ (تفعيل الفحص)
+                    ValidateAudience = true,         // هل التوكن مخصص لهذا النظام؟ (تفعيل الفحص)
+                    ValidateLifetime = true,         // 🌟 האם انتهى זמן التوكن؟ (אهم פحص لرفض التوكن المنتهي آلياً)
+                    ValidateIssuerSigningKey = true, // هل الختم (التوقيع) صحيح ولم يتم تزويره؟ (تفعيل الفحص)
 
-                    ValidIssuer = configuration["Jwt:Issuer"],
-                    ValidAudience = configuration["Jwt:Audience"],
+                    ValidIssuer = configuration["Jwt:Issuer"],     // تحديد اسم سيرفرنا الموثوق للمطابقة
+                    ValidAudience = configuration["Jwt:Audience"], // تحديد اسم النظام المستهدف للمطابقة
+
+                    // تحويل المفتاح السري إلى صيغة مشفرة لمطابقته مع ختم التوكن القادم من الموبايل
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!)),
 
-                    // منع إضافة 5 دقائق إضافية لوقت الانتهاء (اختياري)
-                    ClockSkew = TimeSpan.Zero
+                    ClockSkew = TimeSpan.Zero // إلغاء فترة السماح (5 دقائق الافتراضية) لكي ينتهي التوكن في نفس الثانية המحددة
                 };
             });
 
 
 
-            // 🟢 2. Generic Repository Registration (المستودع الشامل)
+            // ربط الـ Interfaces بتنفيذاتها الفعلية.
+            // عند طلب Interface داخل أي Handler أو Service، يستخدم الـ DI هذه التسجيلات
             services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
             services.AddScoped<ICategoryRepository, CategoryRepository>();
             services.AddScoped<IPasswordHasher, PasswordHasherService>();
             services.AddScoped<IJwtProvider, JwtProvider>();
-            services.AddScoped<IRoleRepository, RoleRepository>();
-            services.AddScoped<IUserRepository, UserRepository>();
-            services.AddScoped<IUserRoleRepository, UserRoleRepository>();
-            services.AddScoped<IPermissionGroupRepository, PermissionGroupRepository>();
-            services.AddScoped<IPermissionRepository, PermissionRepository>();
             services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
             services.AddScoped<IProductRepository, ProductRepository>();
-            services.AddScoped<IInventoryBalanceRepository, InventoryBalanceRepository>();
             services.AddScoped<ITaxClassRepository, TaxClassRepository>();
             services.AddScoped<ISupplierRepository, SupplierRepository>();
-            services.AddScoped<IProductUnitRepository, ProductUnitRepository>();
             services.AddScoped<ICustomerRepository, CustomerRepository>();
-            services.AddScoped<IPeriodRepository, PeriodRepository>();
-            services.AddScoped<ICurrencyRepository, CurrencyRepository>();
             services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
-
+            services.AddScoped<IPermissionGroupRepository, PermissionGroupRepository>();
+           
             return services;
         }
     }

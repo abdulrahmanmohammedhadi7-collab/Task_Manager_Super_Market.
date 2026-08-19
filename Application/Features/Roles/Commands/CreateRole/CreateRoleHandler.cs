@@ -1,25 +1,24 @@
-﻿using Application.Interfaces;
+﻿using Application.Common.Models;
+using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
 using MediatR;
-using System;
-using System.Threading;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Roles.Commands.CreateRole
 {
-    public class CreateRoleHandler : IRequestHandler<CreateRoleCommand, int>
+    public class CreateRoleHandler : IRequestHandler<CreateRoleCommand, Result<int>>
     {
-        private readonly IRoleRepository _roleRepository;
+        private readonly IGenericRepository<Role> _roleRepository;
         private readonly ICurrentUserService _currentUserService; 
 
-        public CreateRoleHandler(IRoleRepository roleRepository, ICurrentUserService currentUserService)
+        public CreateRoleHandler(IGenericRepository<Role> roleRepository, ICurrentUserService currentUserService)
         {
             _roleRepository = roleRepository;
             _currentUserService = currentUserService;
         }
 
-        public async Task<int> Handle(CreateRoleCommand request, CancellationToken cancellationToken)
+        public async Task<Result<int>> Handle(CreateRoleCommand request, CancellationToken cancellationToken)
         {
             var currentUserId = _currentUserService.UserId;
 
@@ -35,7 +34,7 @@ namespace Application.Features.Roles.Commands.CreateRole
 
             await _roleRepository.AddAsync(role);
             await _roleRepository.SaveChangesAsync();
-            return role.RoleId;
+            return Result<int>.Success(role.RoleId,201);
         }
     }
 }

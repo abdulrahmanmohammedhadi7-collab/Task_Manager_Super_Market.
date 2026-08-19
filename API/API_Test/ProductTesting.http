@@ -1,105 +1,195 @@
 ﻿@HostAddress = http://localhost:5270
-# قم بضبط الـ IDs هذه لتتطابق مع قاعدة بياناتك (أقسام، موردين، ضرائب)
+
+# ==========================================
+# ⚙️ المتغيرات التأسيسية (تأكد من وجودها في הדاتابيز)
+# ==========================================
 @CategoryId = 2
 @SupplierId = 1
 @TaxClassId = 1
-@TestBarcode = 6281001234567
+@CurrencyId = 1
+
 
 ### ==========================================
-### 0️⃣ تسجيل الدخول للحصول على ה- Token (يجب أن يكون حساباً يملك كل صلاحيات الـ Products)
+### 0️⃣ تسجيل الدخول للحصول على التوكن
 ### ==========================================
 # @name login
 POST {{HostAddress}}/api/users/login
 Content-Type: application/json
-
 {
   "username": "admin",
   "password": "Password123"
 }
 
-### سحب التوكن
-@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJqdGkiOiJhZGU5OWNlNS04MjUxLTQyMzUtODg2OC1hMzYxMTg2NjYzMGYiLCJQZXJtaXNzaW9uIjpbIkFTU0lHTl9ST0xFIiwiQVNTSUdOX1JPTEVfUEVSTUlTU0lPTiIsIkNIQU5HRV9QQVNTV09SRCIsIkNSRUFURV9DQVRFR09SWSIsIkNSRUFURV9DVVNUT01FUiIsIkNSRUFURV9QRVJNSVNTSU9OIiwiQ1JFQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJDUkVBVEVfUFJPRFVDVCIsIkNSRUFURV9QUk9EVUNUX1VOSVQiLCJDUkVBVEVfUk9MRSIsIkNSRUFURV9TVVBQTElFUiIsIkNSRUFURV9VU0VSIiwiREVBQ1RJVkFURV9DQVRFR09SWSIsIkRFQUNUSVZBVEVfQ1VTVE9NRVIiLCJERUFDVElWQVRFX1BFUk1JU1NJT04iLCJERUFDVElWQVRFX1BFUk1JU1NJT05fR1JPVVAiLCJERUFDVElWQVRFX1BST0RVQ1QiLCJERUFDVElWQVRFX1BST0RVQ1RfVU5JVCIsIkRFQUNUSVZBVEVfUk9MRSIsIkRFQUNUSVZBVEVfU1VQUExJRVIiLCJERUFDVElWQVRFX1VTRVIiLCJHRVRfQUNUSVZFX1BFUk1JU1NJT05TIiwiR0VUX0FDVElWRV9ST09UUyIsIkdFVF9BQ1RJVkVfU1VCUyIsIkdFVF9BTExfUk9MRVMiLCJHRVRfQUxMX1VTRVJTIiwiR0VUX0NBVEVHT1JZX0JZX0lEIiwiR0VUX0NBVEVHT1JZX1RSRUUiLCJHRVRfQ1VTVE9NRVJfQkFMQU5DRVMiLCJHRVRfQ1VTVE9NRVJfQllfSUQiLCJHRVRfREVBQ1RJVkFURURfQ0FURUdPUklFUyIsIkdFVF9ERUFDVElWQVRFRF9QRVJNSVNTSU9OUyIsIkdFVF9MRUFGX0NBVEVHT1JJRVMiLCJHRVRfUEVSTUlTU0lPTl9CWV9JRCIsIkdFVF9QRVJNSVNTSU9OX0dST1VQX0RFVEFJTFMiLCJHRVRfUEVSTUlTU0lPTlNfRk9SX0dST1VQIiwiR0VUX1BFUk1JU1NJT05TX0ZPUl9ST0xFIiwiR0VUX1JPTEVfQllfSUQiLCJHRVRfUk9MRVNfRk9SX1VTRVIiLCJHRVRfVVNFUl9CWV9JRCIsIk1BTkFHRV9QUk9EVUNUU19TRUFSQ0giLCJSRUFDVElWQVRFX0NBVEVHT1JZIiwiUkVBQ1RJVkFURV9DVVNUT01FUiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTiIsIlJFQUNUSVZBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlJFQUNUSVZBVEVfUFJPRFVDVCIsIlJFQUNUSVZBVEVfUFJPRFVDVF9VTklUIiwiUkVBQ1RJVkFURV9ST0xFIiwiUkVBQ1RJVkFURV9TVVBQTElFUiIsIlJFQUNUSVZBVEVfVVNFUiIsIlJFVk9LRV9ST0xFIiwiUkVWT0tFX1JPTEVfUEVSTUlTU0lPTiIsIlNFQVJDSF9DVVNUT01FUlMiLCJTRUFSQ0hfVU5JVF9CWV9CQVJDT0RFIiwiVVBEQVRFX0NBVEVHT1JZIiwiVVBEQVRFX0NVU1RPTUVSIiwiVVBEQVRFX1BFUk1JU1NJT04iLCJVUERBVEVfUEVSTUlTU0lPTl9HUk9VUCIsIlVQREFURV9QUk9EVUNUIiwiVVBEQVRFX1BST0RVQ1RfVU5JVCIsIlVQREFURV9ST0xFIiwiVVBEQVRFX1NVUFBMSUVSIiwiVVBEQVRFX1VTRVIiLCJWSUVXX0FDVElWRV9QUk9EVUNUX0JZX0NBVEVHT1JZIiwiVklFV19MT1dfU1RPQ0siLCJWSUVXX1BFUk1JU1NJT05fR1JPVVBTIiwiVklFV19QUk9EVUNUX1VOSVRTIiwiVklFV19RVUlDS19JVEVNUyIsIlZJRVdfUk9MRVNfRk9SX1BFUk1JU1NJT04iLCJWSUVXX1NVUFBMSUVSX0JBTEFOQ0VTIiwiVklFV19TVVBQTElFUl9CWV9JRCIsIlZJRVdfU1VQUExJRVJTIiwiVklFV19VU0VSU19JTl9ST0xFIl0sImV4cCI6MTc4MTQyMjkwMSwiaXNzIjoiU3VwZXJNYXJrZXRBcGkiLCJhdWQiOiJTdXBlck1hcmtldEFuZHJvaWRDbGllbnQifQ.0gZwwo3PGuDhox9A5nDNxA91YU1JYpaT0FkrYpBno5M
+### سحب ה- Token
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjUiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYWRtaW4iLCJqdGkiOiI4ZWM2N2FjMi1kMDBlLTRhMmEtYmMyYi0xODY4NWI5Y2VjMWEiLCJQZXJtaXNzaW9uIjpbIkFERF9FWENIQU5HRV9SQVRFIiwiQVNTSUdOX1JPTEUiLCJBU1NJR05fUk9MRV9QRVJNSVNTSU9OIiwiQ0hBTkdFX1BBU1NXT1JEIiwiQ1JFQVRFX0NBVEVHT1JZIiwiQ1JFQVRFX0NVU1RPTUVSIiwiQ1JFQVRFX0ZJTkFOQ0lBTF9BQ0NPVU5UIiwiQ1JFQVRFX1BST0RVQ1QiLCJDUkVBVEVfUFJPRFVDVF9VTklUIiwiQ1JFQVRFX1JPTEUiLCJDUkVBVEVfU1VQUExJRVIiLCJDUkVBVEVfVVNFUiIsIkRFQUNUSVZBVEVfQ0FURUdPUlkiLCJERUFDVElWQVRFX0NVU1RPTUVSIiwiREVBQ1RJVkFURV9GSU5BTkNJQUxfQUNDT1VOVCIsIkRFQUNUSVZBVEVfUFJPRFVDVCIsIkRFQUNUSVZBVEVfUFJPRFVDVF9VTklUIiwiREVBQ1RJVkFURV9ST0xFIiwiREVBQ1RJVkFURV9TVVBQTElFUiIsIkRFQUNUSVZBVEVfVVNFUiIsIkdFVF9BQ1RJVkVfUk9PVFMiLCJHRVRfQUNUSVZFX1NVQlMiLCJHRVRfQUxMX1JPTEVTIiwiR0VUX0FMTF9VU0VSUyIsIkdFVF9DQVRFR09SWV9CWV9JRCIsIkdFVF9DQVRFR09SWV9UUkVFIiwiR0VUX0NVU1RPTUVSX0JBTEFOQ0VTIiwiR0VUX0NVU1RPTUVSX0JZX0lEIiwiR0VUX0RFQUNUSVZBVEVEX0NBVEVHT1JJRVMiLCJHRVRfTEVBRl9DQVRFR09SSUVTIiwiR0VUX1BFUk1JU1NJT05TX0ZPUl9ST0xFIiwiR0VUX1BST0RVQ1QtQllfSUQiLCJHRVRfUk9MRV9CWV9JRCIsIkdFVF9VU0VSX0JZX0lEIiwiTUFOQUdFX1BST0RVQ1RTX1NFQVJDSCIsIlJFQUNUSVZBVEVfQ0FURUdPUlkiLCJSRUFDVElWQVRFX0NVU1RPTUVSIiwiUkVBQ1RJVkFURV9GSU5BTkNJQUxfQUNDT1VOVCIsIlJFQUNUSVZBVEVfUFJPRFVDVCIsIlJFQUNUSVZBVEVfUFJPRFVDVF9VTklUIiwiUkVBQ1RJVkFURV9ST0xFIiwiUkVBQ1RJVkFURV9TVVBQTElFUiIsIlJFQUNUSVZBVEVfVVNFUiIsIlJFU0VUX1VTRVJfUEFTU1dPUkQiLCJSRVZPS0VfUk9MRSIsIlJFVk9LRV9ST0xFX1BFUk1JU1NJT04iLCJTRUFSQ0hfQ1VTVE9NRVJTIiwiU0VBUkNIX1VOSVRfQllfQkFSQ09ERSIsIlVQREFURV9DQVRFR09SWSIsIlVQREFURV9DVVNUT01FUiIsIlVQREFURV9GSU5BTkNJQUxfQUNDT1VOVCIsIlVQREFURV9QUk9EVUNUIiwiVVBEQVRFX1BST0RVQ1RfVU5JVCIsIlVQREFURV9ST0xFIiwiVVBEQVRFX1NVUFBMSUVSIiwiVVBEQVRFX1VTRVIiLCJWSUVXX0FDVElWRV9QUk9EVUNUX0JZX0NBVEVHT1JZIiwiVklFV19GSU5BTkNJQUxfQUNDT1VOVFMiLCJWSUVXX0xPV19TVE9DSyIsIlZJRVdfUFJPRFVDVF9VTklUUyIsIlZJRVdfUVVJQ0tfSVRFTVMiLCJWSUVXX1JBVEVfSElTVE9SWSIsIlZJRVdfU0VDVVJJVFlfVFJFRSIsIlZJRVdfU1VQUExJRVJfQkFMQU5DRVMiLCJWSUVXX1NVUFBMSUVSX0JZX0lEIiwiVklFV19TVVBQTElFUlMiXSwiZXhwIjoxNzg2ODg1ODIzLCJpc3MiOiJTdXBlck1hcmtldEFwaSIsImF1ZCI6IlN1cGVyTWFya2V0QW5kcm9pZENsaWVudCJ9.PwyvuUnc_km0w2pJ4WR4DEQxEJlbPXntu3kPUQ8mi3c
 
 
 
-### ==========================================
+# =========================================================================
+# 📦 القسم الأول: اختبارات المنتج الأساسي (Product Core)
+# =========================================================================
+
 ### 1️⃣ إنشاء منتج جديد (Create Product)
-### ==========================================
 # @name createProduct
 POST {{HostAddress}}/api/products
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "name": "حليب دانو 1 لتر",
+  "name": "حليب نادك 1 لتر",
   "categoryId": {{CategoryId}},
   "supplierId": {{SupplierId}},
   "taxClassId": {{TaxClassId}},
   "minStockLevel": 50,
-  "imagePath": "/images/products/almarai_milk.png",
+  "imagePath": "/images/products/nadeclte.png",
   "isReturnable": true,
   "isQuickItem": true
 }
 
-### سحب ID المنتج الجديد لاستخدامه في الخطوات القادمة
-@NewProductId = 1
+### سحب ID المنتج الجديد
+@NewProductId = 4
 
-### ==========================================
-### 2️⃣ تعديل بيانات المنتج (Update Product)
-### ==========================================
+
+### 2️⃣ تعديل المنتج (Update Product)
 PUT {{HostAddress}}/api/products/{{NewProductId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "name": "حليب المراعي 2 لتر",
+  "name": "حليب نادك 2 لتر (מعدل)",
   "categoryId": {{CategoryId}},
   "supplierId": {{SupplierId}},
   "taxClassId": {{TaxClassId}},
-  "minStockLevel": 100,
-  "imagePath": "/images/products/almarai_milk_2l.png",
+  "minStockLevel": 30,
+  "imagePath": "/images/products/nadeclte_2l.png",
   "isReturnable": false,
   "isQuickItem": true
 }
 
-### ==========================================
-### 3️⃣ إيقاف المنتج (Deactivate Product - Soft Delete)
-### (تذكر: سيفشل אם كان للمنتج رصيد במخزن!)
-### ==========================================
+
+### 3️⃣ إيقاف المنتج (Deactivate - Soft Delete)
+### (ملاحظة: سيوقف جميع الوحدات التابعة له تلقائياً كـ Cascade!)
 PUT {{HostAddress}}/api/products/{{NewProductId}}/deactivate
 Authorization: Bearer {{token}}
 
-### ==========================================
-### 4️⃣ إعادة تفعيل المنتج (Reactivate Product)
-### ==========================================
+
+### 4️⃣ إعادة تفعيل المنتج (Reactivate)
+### (מلاحظة: سيعيد تفعيل كل الوحدات التابعة له)
 PUT {{HostAddress}}/api/products/{{NewProductId}}/reactivate
 Authorization: Bearer {{token}}
 
-### ==========================================
-### 5️⃣ جلب المنتجات السريعة (Quick Items)
-### ==========================================
-GET {{HostAddress}}/api/products/quick-items
+
+### 5️⃣ جلب تفاصيل المنتج بالـ ID (Get By ID)
+### (يجب أن يعرض تفاصيل المنتج + مصفوفة الوحدات التابعة له)
+GET {{HostAddress}}/api/products/{{NewProductId}}
 Authorization: Bearer {{token}}
 
-### ==========================================
-### 6️⃣ جلب المنتجات النشطة داخل قسم معين (לكاشير)
-### ==========================================
-GET {{HostAddress}}/api/products/category/{{CategoryId}}/active
-Authorization: Bearer {{token}}
 
-### ==========================================
-### 7️⃣ البحث الشامل للمدراء (Search Admin with Pagination)
-### ==========================================
+### 6️⃣ البحث الإداري الشامل (Search Admin - Paged)
 GET {{HostAddress}}/api/products/search?searchTerm=حليب&pageNumber=1&pageSize=10
 Authorization: Bearer {{token}}
 
-### ==========================================
-### 8️⃣ جلب تقرير النواقص (Low Stock Products)
-### ==========================================
+
+### 7️⃣ جلب المنتجات السريعة (Quick Items) 
+GET {{HostAddress}}/api/products/quick-items
+Authorization: Bearer {{token}}
+
+
+### 8️⃣ جلب المنتجات النشطة داخل قسم معين 
+GET {{HostAddress}}/api/products/category/{{CategoryId}}/active
+Authorization: Bearer {{token}}
+
+
+### 9️⃣ جلب تقرير النواقص (Low Stock)
 GET {{HostAddress}}/api/products/low-stock
 Authorization: Bearer {{token}}
 
 
-### 9️⃣ البحث بـ الباركود (Get Unit By Barcode)
-GET {{HostAddress}}/api/products/barcode/{{TestBarcode}}
+
+# =========================================================================
+# 🏷️ القسم الثاني: اختبارات وحدات المنتج (Product Units)
+# =========================================================================
+
+### 1️⃣0️⃣ إنشاء وحدة للمنتج (حبة)
+# @name createUnit1
+POST {{HostAddress}}/api/products/{{NewProductId}}/units
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitName": "حبة",
+  "barcode": "1122334455",
+  "piecesPerUnit": 1,
+  "currencyId": {{CurrencyId}},
+  "salePrice": 1500
+}
+
+### سحب ID الوحدة الأولى
+@UnitId1 = 4
+
+
+### 1️⃣1️⃣ إنشاء وحدة ثانية لنفس المنتج (كرتون)
+# @name createUnit2
+POST {{HostAddress}}/api/products/{{NewProductId}}/units
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitName": "كرتون",
+  "barcode": "9988776655",
+  "piecesPerUnit": 12,
+  "currencyId": {{CurrencyId}},
+  "salePrice": 17000
+}
+
+### סحب ID الوحدة الثانية
+@UnitId2 = 5
+
+
+### 1️⃣2️⃣ محاولة תكرار الباركود (يجب أن יفشل ويرجع 400 Bad Request)
+POST {{HostAddress}}/api/products/{{NewProductId}}/units
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitName": "درزن",
+  "barcode": "1122334455", 
+  "piecesPerUnit": 12,
+  "currencyId": {{CurrencyId}},
+  "salePrice": 16000
+}
+
+
+### 1️⃣3️⃣ تعديل الوحدة الأولى (Update Unit)
+PUT {{HostAddress}}/api/products/{{NewProductId}}/units/{{UnitId1}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "unitName": "حبة (מعدل)",
+  "barcode": "1122334455",
+  "piecesPerUnit": 1,
+  "currencyId": {{CurrencyId}},
+  "salePrice": 1600
+}
+
+
+### 1️⃣4️⃣ إيقاف الوحدة الثانية (Deactivate Unit)
+PUT {{HostAddress}}/api/products/units/{{UnitId2}}/deactivate
+Authorization: Bearer {{token}}
+
+
+### 1️⃣5️⃣ إعادة تفعيل الوحدة الثانية (Reactivate Unit)
+PUT {{HostAddress}}/api/products/units/{{UnitId2}}/reactivate
+Authorization: Bearer {{token}}
+
+
+### 1️⃣6️⃣ جلب כל وحدات المنتج (Get Units by Product ID)
+GET {{HostAddress}}/api/products/{{NewProductId}}/units
+Authorization: Bearer {{token}}
+
+
+### 1️⃣7️⃣ البحث بالباركود (الكاشير)
+### (يجب أن יرجع تفاصيل الوحدة "حبة" مع اسم المنتج الأساسي)
+GET {{HostAddress}}/api/products/barcode/1122334455
 Authorization: Bearer {{token}}

@@ -1,4 +1,4 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
 using MediatR;
 namespace Application.Features.Users.Commands.ReactivateUser;
-public record ReactivateUserCommand(int UserIdToReactivate) : IRequest<ActionResponse>;
+public sealed record ReactivateUserCommand(int UserIdToReactivate) : IRequest<Result<bool>>;

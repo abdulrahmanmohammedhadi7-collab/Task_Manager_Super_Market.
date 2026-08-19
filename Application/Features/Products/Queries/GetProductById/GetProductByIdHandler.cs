@@ -1,17 +1,12 @@
-﻿using Application.DTOs;
-using Application.Exceptions;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using Application.Interfaces.Repositories;
-using Domain.Entities;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Products.Queries.GetProductById
 {
-    public class GetProductByIdHandler : IRequestHandler<GetProductByIdQuery, ProductDetailsDto>
+    public class GetProductByIdHandler : IRequestHandler<GetProductByIdQuery, Result<ProductDetailsDto>>
     {
         private readonly IProductRepository _productRepo;
 
@@ -20,15 +15,53 @@ namespace Application.Features.Products.Queries.GetProductById
             _productRepo = productRepo;
         }
 
-        public async Task<ProductDetailsDto> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
+        public async Task<Result<ProductDetailsDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
         {
 
-            var productDto = await _productRepo.GetProductDetailsDtoAsync(request.ProductId);
+            var productDetails = await _productRepo.GetAsync(
+               predicate: u => u.ProductId == request.ProductId,
 
-            if (productDto == null)
-                throw new NotFoundException(nameof(Product), request.ProductId);
+               selector: p => new ProductDetailsDto
+               {
+                   ProductId = p.ProductId,
+                   Name = p.Name,
+                   CategoryId = p.CategoryId,
+                   CategoryName = p.Category != null ? p.Category.Name : "غير محدد",
+                   SupplierId = p.SupplierId,
+                   SupplierName = p.Supplier != null ? p.Supplier.Name : null,
+                   TaxClassId = p.TaxClassId,
+                   TaxClassName = p.TaxClass.ClassName,
+                   MinStockLevel = p.MinStockLevel,
+                   ImagePath = p.ImagePath,
+                   IsReturnable = p.IsReturnable,
+                   IsQuickItem = p.IsQuickItem,
+                   IsActive = p.IsActive,
 
-            return productDto;
+                   CreatedAt = p.CreatedAt,
+                   CreatedByUsername = p.CreatedByNavigation.Username,
+                   LastModified = p.LastModified,
+                   ModifiedByUsername = p.UserModifiedNavigation.Username,
+                   DeactivatedDate = p.DeactivatedDate,
+                   DeactivatedByUsername = p.DeactivatedByUser != null ? p.DeactivatedByUser.Username : null,
+
+
+                   Units = p.ProductUnits
+                         .Where(u => u.IsActive == true) 
+                         .Select(u => new ProductUnitSummaryDto
+                         {
+                             UnitId = u.UnitId,
+                             UnitName = u.UnitName,
+                             Barcode = u.Barcode,
+                             PiecesPerUnit = u.PiecesPerUnit,
+                             CurrencySymbol = u.Currency.Symbol,
+                             SalePrice = u.SalePrice
+                         }).ToList()
+               });
+
+            if (productDetails == null)
+                return Result<ProductDetailsDto>.Failure("لا يمكن جلب بيانات المنتج لانه غير موجود", 404);
+
+            return Result<ProductDetailsDto>.Success(productDetails);
         }
     }
 }

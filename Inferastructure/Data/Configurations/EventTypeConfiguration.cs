@@ -23,7 +23,7 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.Description).HasMaxLength(100);
-                builder.Property(e => e.IsActive).HasDefaultValue(true);
+                builder.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");

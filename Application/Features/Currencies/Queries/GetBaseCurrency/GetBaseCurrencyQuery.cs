@@ -1,8 +1,9 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using MediatR;
 
 
 namespace Application.Features.Currencies.Queries.GetBaseCurrency
 {
-    public record GetBaseCurrencyQuery() : IRequest<CurrencyDto>;
+    public sealed record GetBaseCurrencyQuery() : IRequest<Result<CurrencyDto>>;
 }

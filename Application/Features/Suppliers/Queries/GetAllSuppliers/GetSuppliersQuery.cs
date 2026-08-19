@@ -1,13 +1,9 @@
 ﻿using Application.DTOs;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+
 
 namespace Application.Features.Suppliers.Queries.GetAllSuppliers
 {
-    public record GetSuppliersQuery() : IRequest<IReadOnlyList<SupplierListItemDto>>;
+    public sealed record GetSuppliersQuery() : IRequest<IReadOnlyList<SupplierListItemDto>>;
 
 }

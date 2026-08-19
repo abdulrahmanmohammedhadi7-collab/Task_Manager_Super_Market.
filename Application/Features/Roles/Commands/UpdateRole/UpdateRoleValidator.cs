@@ -1,39 +1,35 @@
-﻿using Application.Interfaces.Repositories;
+﻿using Application.Interfaces;
+using Application.Interfaces.Repositories;
+using Domain.Entities;
 using FluentValidation;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Application.Features.Roles.Commands.UpdateRole
 {
     public class UpdateRoleValidator : AbstractValidator<UpdateRoleCommand>
     {
-        private readonly IRoleRepository _roleRepository;
+        private readonly IGenericRepository<Role> _roleRepository;
 
-        public UpdateRoleValidator(IRoleRepository roleRepository)
+        public UpdateRoleValidator(IGenericRepository<Role> roleRepository)
         {
             _roleRepository = roleRepository;
+
+            CascadeMode = CascadeMode.StopOnFirstFailure;
+
             RuleFor(v => v.RoleId)
                 .GreaterThan(0)
                 .WithMessage("رقم الدور غير صالح.");
 
             RuleFor(v => v.RoleName)
                 .NotEmpty().WithMessage("اسم الدور مطلوب.")
-                .MinimumLength(3).WithMessage("يجب أن يكون اسم الدور 3 أحرف على الأقل.")
-                .MaximumLength(50).WithMessage("لا يجب أن يتجاوز اسم الدور 50 حرفاً.")
-                .Must(name => !name.StartsWith(" "))
-                .WithMessage("لا يمكن أن يبدأ اسم الدور بمسافة.")
-                .Must(name => !name.Contains("  "))
-                .WithMessage("لا يمكن أن يحتوي اسم الدور على مسافتين متتاليتين.");
+                .Must(name => name.Trim().Length >= 3).WithMessage("يجب أن يكون اسم الدور 3 أحرف على الأقل.")
 
-            RuleFor(v => v)
-                .MustAsync(BeUniqueRoleNameExceptSelf)
+                .MaximumLength(50).WithMessage("لا يجب أن يتجاوز اسم الدور 50 حرفاً.")
+                .Must(name => !name.Contains("  ")).WithMessage(" لا يمكن أن يحتوي اسم الدور على مسافتين متتاليتين.");
+
+            RuleFor(x => x)
+                .MustAsync(async (cmd, ct) => !await _roleRepository.AnyAsync(r => r.RoleName == cmd.RoleName.Trim() && r.RoleId != cmd.RoleId))
                 .WithName("RoleName")
                 .WithMessage("اسم الدور مستخدم مسبقاً.");
-        }
-
-        private async Task<bool> BeUniqueRoleNameExceptSelf(UpdateRoleCommand command, CancellationToken cancellationToken)
-        {
-            return await _roleRepository.IsRoleNameUniqueAsync(command.RoleName, command.RoleId);
         }
     }
 }

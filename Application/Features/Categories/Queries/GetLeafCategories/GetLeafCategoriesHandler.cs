@@ -15,13 +15,7 @@ public class GetLeafCategoriesHandler : IRequestHandler<GetLeafCategoriesQuery, 
 
     public async Task<IReadOnlyList<CategorySummaryDto>> Handle(GetLeafCategoriesQuery request, CancellationToken cancellationToken)
     {
-        var leafCategories = await _repository.GetLeafCategoriesAsync();
-
-        return leafCategories.Select(c => new CategorySummaryDto
-        {
-            CategoryId = c.CategoryId,
-            Name = c.Name,
-            ParentCategoryId = c.ParentCategoryId
-        }).ToList();
+       return await _repository.GetLeafCategoriesAsync();
+  
     }
 }

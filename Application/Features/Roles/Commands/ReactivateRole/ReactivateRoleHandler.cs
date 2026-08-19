@@ -1,12 +1,11 @@
-﻿using Application.DTOs;
-using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
 
 namespace Application.Features.Roles.Commands.ReactivateRole;
 
-public class ReactivateRoleHandler : IRequestHandler<ReactivateRoleCommand, ActionResponse>
+public class ReactivateRoleHandler : IRequestHandler<ReactivateRoleCommand, Result<bool>>
 {
     private readonly IGenericRepository<Role> _repository;
     private readonly ICurrentUserService _currentUserService;
@@ -17,23 +16,15 @@ public class ReactivateRoleHandler : IRequestHandler<ReactivateRoleCommand, Acti
         _currentUserService = currentUserService;
     }
 
-    public async Task<ActionResponse> Handle(ReactivateRoleCommand request, CancellationToken cancellationToken)
+    public async Task<Result<bool>> Handle(ReactivateRoleCommand request, CancellationToken cancellationToken)
     {
         var role = await _repository.GetByIdAsync(request.RoleId);
 
         if (role == null)
-            throw new NotFoundException(nameof(Role), request.RoleId);
+            return Result<bool>.Failure("لا يمكن تفعيل دور غير موجود", 404);
 
         if (role.IsActive)
-        {
-            return new ActionResponse
-            {
-                Success = true,
-                WasAlreadyInRequestedState = true,
-                Message = "الدور مفعل مسبقا."
-            };
-
-        }
+            return Result<bool>.SuccessWithNote(true, true, "الدور مفعل مسبقا");
 
 
         int adminId = _currentUserService.UserId;
@@ -43,16 +34,10 @@ public class ReactivateRoleHandler : IRequestHandler<ReactivateRoleCommand, Acti
         role.LastModified = DateTime.UtcNow;
         role.UserModified = adminId;
 
-        await _repository.UpdateAsync(role);
         await _repository.SaveChangesAsync();
 
 
-        return new ActionResponse
-        {
-            Success = true,
-            WasAlreadyInRequestedState = false,
-            Message = "تم اعادة تفعيل الدور بنجاح"
-        };
+        return Result<bool>.Success(true);
 
     }
 }

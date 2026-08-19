@@ -1,8 +1,8 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
 using MediatR;
 
 
 namespace Application.Features.Products.Commands.ReactiveateProducts
 {
-    public record ReactivateProductCommand(int ProductId) : IRequest<ReactivateProductResponse>;
+    public sealed record ReactivateProductCommand(int ProductId) : IRequest<Result<bool>>;
 }

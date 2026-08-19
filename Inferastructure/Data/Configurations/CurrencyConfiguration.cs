@@ -33,7 +33,7 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-                builder.Property(e => e.Symbol).HasMaxLength(5);
+                builder.Property(e => e.Symbol).HasMaxLength(5).IsRequired(false); ;
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.CurrencyCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)

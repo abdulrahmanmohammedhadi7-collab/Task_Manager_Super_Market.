@@ -1,13 +1,6 @@
 ﻿using Application.DTOs;
-using Application.Features.Products.Queries.GetActiveProductsByCategory;
 using Application.Interfaces.Repositories;
-using Domain.Entities;
 using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Features.Products.Queries.GetQuickItems
 {
@@ -17,17 +10,18 @@ namespace Application.Features.Products.Queries.GetQuickItems
         public GetQuickItemsHandler(IProductRepository productRepo) => _productRepo = productRepo;
         public async Task<IReadOnlyList<ProductDto>> Handle(GetQuickItemsQuery request, CancellationToken cancellationToken)
         {
+           return await _productRepo.GetAllAsync(
+               
+               selector: p => new ProductDto
+               {
+                   ProductId = p.ProductId,
+                   Name = p.Name,
+                   ImagePath = p.ImagePath,
+                   IsQuickItem = p.IsQuickItem
+               },
 
-
-            var quickProducts = await _productRepo.GetActiveQuickItemsAsync(); 
-
-            return quickProducts.Select(p => new ProductDto
-            {
-                ProductId = p.ProductId,
-                Name = p.Name,
-                ImagePath = p.ImagePath,
-                IsQuickItem = p.IsQuickItem
-            }).ToList();
+               predicate: u => u.IsActive == true && u.IsQuickItem == true
+               );    
         }
     } 
 }

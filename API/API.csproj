@@ -7,10 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="ٌRequests\AssignUserRoleRequest.cs" />
-    <Compile Remove="ٌRequests\CreateRoleRequest.cs" />
-    <Compile Remove="ٌRequests\public class UpdateCurrencyRequest.cs" />
-    <Compile Remove="ٌRequests\RevokeUserRoleRequest.cs" />
+    <Compile Remove="Requests\AssignUserRoleRequest.cs" />
+    <Compile Remove="Requests\CreateOrderTypeRequest.cs" />
+    <Compile Remove="Requests\CreateRoleRequest.cs" />
+    <Compile Remove="Requests\public class UpdateCurrencyRequest.cs" />
+    <Compile Remove="Requests\RevokeUserRoleRequest.cs" />
+    <Compile Remove="Requests\UpdateOrderTypeRequest.cs" />
   </ItemGroup>
 
   <ItemGroup>

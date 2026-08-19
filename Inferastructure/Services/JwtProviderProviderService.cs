@@ -11,42 +11,66 @@ namespace Infrastructure.Services
     public class JwtProvider : IJwtProvider
     {
         private readonly IConfiguration _configuration;
-
         public JwtProvider(IConfiguration configuration)
         {
             _configuration = configuration;
         }
 
+        // الدالة المسؤولة عن إنشاء JWT للمستخدم
         public string GenerateToken(User user, List<string> Permissions)
         {
-            // جلب المفتاح السري من appsettings.json
+            // قراءة المفتاح السري من ملف الإعدادات
             var secretKey = _configuration["Jwt:Secret"];
+
+            // تحويل المفتاح السري إلى مفتاح تشفير يمكن استخدامه في توقيع التوكن
             var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!));
+
+            // إنشاء بيانات التوقيع باستخدام خوارزمية HmacSha256
             var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
 
-            // تجهيز البيانات التي ستخزن داخل التوكن (Claims)
+            // إنشاء قائمة الـ Claims التي سيتم تخزينها داخل الـ JWT
             var claims = new List<Claim>
-             {
-             new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
-             new Claim(ClaimTypes.Name, user.Username),
-             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-             };
-
-            foreach (var permission in Permissions) 
             {
+                // تخزين رقم المستخدم
+                new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
+
+                // تخزين اسم المستخدم
+                new Claim(ClaimTypes.Name, user.Username),
+
+                // إنشاء معرف فريد لهذا التوكن (JWT ID)
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            };
+
+            // المرور على جميع صلاحيات المستخدم
+            foreach (var permission in Permissions)
+            {
+                // إضافة كل صلاحية كـ Claim مستقل داخل التوكن
                 claims.Add(new Claim("Permission", permission));
             }
 
+            // قراءة عدد ساعات صلاحية التوكن من ملف الإعدادات
             var expireHours = Convert.ToDouble(_configuration["Jwt:ExpireHours"]);
 
-
+            // إنشاء كائن الـ JWT
             var token = new JwtSecurityToken(
-                issuer: _configuration["Jwt:Issuer"],
-                audience: _configuration["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddHours(expireHours), // التوكن صالح لـ 8 ساعات لوردية الكاشير
-                signingCredentials: credentials);
 
+                // من أصدر هذا التوكن
+                issuer: _configuration["Jwt:Issuer"],
+
+                // لمن هذا التوكن مسموح أن يُستخدم
+                audience: _configuration["Jwt:Audience"],
+
+                // جميع البيانات المخزنة داخل التوكن
+                claims: claims,
+
+                // وقت انتهاء صلاحية التوكن
+                expires: DateTime.UtcNow.AddHours(expireHours),
+
+                // توقيع التوكن بالمفتاح السري
+                signingCredentials: credentials
+            );
+
+            // تحويل كائن JWT إلى نص (String) وإرجاعه للعميل
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
     }

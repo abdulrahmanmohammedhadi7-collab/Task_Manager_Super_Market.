@@ -1,15 +1,8 @@
-﻿using MediatR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Application.Common.Models;
+using MediatR;
+
 
 namespace Application.Features.Suppliers.Commands.UpdateSuppliers
 {
-    public record UpdateSupplierCommand(
-         int SupplierId,
-         string Name,
-         string? Phone,
-         string? Notes) : IRequest<bool>;
+    public sealed record UpdateSupplierCommand(int SupplierId,string Name,string? Phone,string? Notes) : IRequest<Result<bool>>;
 }

@@ -1,10 +1,5 @@
 ﻿using Application.Interfaces;
 using FluentValidation;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Features.Suppliers.Commands.UpdateSuppliers
 {
@@ -16,23 +11,70 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
         {
             _repository = repository;
 
+
+            CascadeMode = CascadeMode.StopOnFirstFailure;
+
+
             RuleFor(x => x.Name)
                 .NotEmpty().WithMessage("اسم المورد مطلوب.")
+                .Must(n => n.Trim().Length >= 3).WithMessage("اسم المورد يجب أن يتكون من 3 أحرف حقيقية على الأقل.")
                 .MaximumLength(150).WithMessage("اسم المورد يجب ألا يتجاوز 150 حرفاً.")
-                .Must(name => name.Trim().Length >= 3).WithMessage("اسم المورد يجب أن يتكون من 3 أحرف حقيقية على الأقل.")
-                .Must(name => !name.StartsWith(" ")).WithMessage("اسم المورد لا يمكن أن يبدأ بمسافة فارغة.")
-                .Must(name => !name.Contains("  ")).WithMessage("اسم المورد لا يمكن أن يحتوي على مسافتين متتاليتين.")
+                .Must(name => !name.Contains("  ")).WithMessage("اسم المورد لا يمكن أن يحتوي على مسافتين متتاليتين.");
 
-                .MustAsync(async (command, name, token) => await _repository.IsNameUniqueAsync(name, command.SupplierId))
-                .WithMessage("اسم المورد مسجل مسبقاً لمورد آخر في النظام.");
+            RuleFor(x => x)
+                .MustAsync(async (cmd, ct) => !await _repository.AnyAsync(s => s.Name == cmd.Name.Trim() && s.SupplierId != cmd.SupplierId))
+                .WithName("Name")
+                .WithMessage("اسم المورد مسجل مسبقاً.");
+
 
             RuleFor(x => x.Phone)
-                .MaximumLength(20).WithMessage("رقم الهاتف يجب ألا يتجاوز 20 حرفاً.")
-                .Matches(@"^[0-9+]+$").WithMessage("رقم الهاتف يجب أن يحتوي على أرقام وعلامة (+) فقط.")
+              .Must(IsValidPhoneNumber)
+              .WithMessage("رقم الهاتف غير صالح. (اليمن: الجوال 9 أرقام، الأرضي 8 أرقام، والخليج يبدأ بـ +).")
+              .When(x => !string.IsNullOrWhiteSpace(x.Phone));
 
-                .MustAsync(async (command, phone, token) => await _repository.IsPhoneUniqueAsync(phone!, command.SupplierId))
-                .WithMessage("رقم الهاتف مسجل لمورد آخر.")
-                .When(x => !string.IsNullOrEmpty(x.Phone));
+
+            RuleFor(x => x)
+               .MustAsync(async (cmd, ct) => !await _repository.AnyAsync(s => s.Phone == cmd.Phone!.Trim() && s.SupplierId != cmd.SupplierId))
+               .WithMessage("رقم الهاتف مسجل لمورد آخر.")
+               .When(x => !string.IsNullOrWhiteSpace(x.Phone));
+        }
+        private bool IsValidPhoneNumber(string? phone)
+        {
+            if (string.IsNullOrWhiteSpace(phone)) return true;
+
+            var p = phone.Trim();
+
+            // 1. التأكد من النظافة (أرقام וـ + פقط)
+            if (!System.Text.RegularExpressions.Regex.IsMatch(p, @"^\+?[0-9]+$"))
+                return false;
+
+            // 2. إذا كان يبدأ بـ + (رقم دولي / خليجي)
+            if (p.StartsWith("+"))
+            {
+                // الطول المعقول للدولي بين 10 וـ 15 مع الكود
+                if (p.Length < 10 || p.Length > 15) return false;
+
+                // مسموح רק לדول الخليج واليمن (أنت حددت الأكواد מسبقاً)
+                string[] allowedCodes = { "+967", "+966", "+971", "+965", "+974", "+973", "+968" };
+                return allowedCodes.Any(code => p.StartsWith(code));
+            }
+
+            // 3. إذا لم يبدأ بـ + (رقم يمني محلي)
+
+            // א. الجوال اليمني (يبدأ بـ 7 ويكون طوله 9 בדיוק)
+            if (p.StartsWith("7"))
+            {
+                return p.Length == 9;
+            }
+
+            // ب. الثابت اليمني (يبدأ بـ 0 וيكون طوله 8 בדיוק) - مثل 02، 01، 04
+            if (p.StartsWith("0"))
+            {
+                return p.Length == 8;
+            }
+
+            // ج. رقم بدون מפתח (مرفوض)
+            return false;
         }
     }
 }

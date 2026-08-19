@@ -1,13 +1,11 @@
-﻿using Application.Exceptions; 
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
-using FluentValidation;
-using FluentValidation.Results;
 
 namespace Application.Features.Categories.Commands.UpdateCategory
 {
-    public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryCommand, bool>
+    public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryCommand, Result<bool>>
     {
         private readonly ICategoryRepository _categoryRepository;
         private readonly ICurrentUserService _currentUserService;
@@ -18,40 +16,42 @@ namespace Application.Features.Categories.Commands.UpdateCategory
             _currentUserService = currentUserService;
         }
 
-        public async Task<bool> Handle(UpdateCategoryCommand request, CancellationToken cancellationToken)
+        public async Task<Result<bool>> Handle(UpdateCategoryCommand request, CancellationToken cancellationToken)
         {
 
             var category = await _categoryRepository.GetByIdAsync(request.CategoryId);
 
             if (category == null)
-            {
-                throw new NotFoundException(nameof(Category), request.CategoryId);
-            }
+                return Result<bool>.Failure("القسم غير موجود.", 404);
 
             if (!category.IsActive)
             {
-                throw new BadRequestException(
-                    "لا يمكن تعديل القسم لأنه غير نشط."
-                );
+                return Result<bool>.Failure( "لا يمكن تعديل القسم لأنه غير نشط.");
             }
 
             // 🌟 1. منع المرجع الدائري (Circular Reference Guard)
             if (request.ParentCategoryId.HasValue && request.ParentCategoryId != category.ParentCategoryId)
             {
-                // نمنع أن يكون الأب هو نفس القسم (تم פحصها في الـ Validator سابقاً، لكن للتأكيد)
-
+              
                 if (request.ParentCategoryId.Value == request.CategoryId)
                 {
-                    throw new BadRequestException("لا يمكن للقسم أن يكون أباً لنفسه.");
+                    return Result<bool>.Failure("لا يمكن للقسم أن يكون أباً لنفسه.");
                 }
+
+                // يجب أن نتاكد أن الأب החדש الذي اخترناه (موجود + نشط)
+                bool isParentActive = await _categoryRepository.AnyAsync(c => c.CategoryId == request.ParentCategoryId.Value && c.IsActive == true);
+
+                if (!isParentActive)
+                {
+                    return Result<bool>.Failure("القسم الأب الجديد الذي اخترته غير موجود أو مُعطل.",404);
+                }
+
                 // 🚀  نجلب كل أبناء وأحفاد هذا القسم
                 var allDescendantsIds = await _categoryRepository.GetAllDescendantCategoryIdsAsync(request.CategoryId);
 
                 // هل الأب الجديد الذي اختاره المدير موجود في قائمة أبنائه أو أحفاده؟
                 if (allDescendantsIds.Contains(request.ParentCategoryId.Value))
-                {
-                    throw new BadRequestException("مرجع دائري مرفوض! لا يمكن جعل أحد الأقسام الفرعية التابعة لهذا القسم أباً له.");
-                }
+                    return Result<bool>.Failure("مرجع دائري مرفوض! لا يمكن جعل أحد التصنيفات الفرعية أباً لهذا التصنيف.");
             }
 
 
@@ -62,10 +62,10 @@ namespace Application.Features.Categories.Commands.UpdateCategory
             category.LastModified = DateTime.UtcNow;
             category.UserModified = _currentUserService.UserId;
 
-            await _categoryRepository.UpdateAsync(category);
             await _categoryRepository.SaveChangesAsync();
 
-            return true;
+            return Result<bool>.Success(true);
+
         }
     }
 }

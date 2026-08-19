@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿
 
 namespace Application.DTOs
 {
@@ -14,7 +10,7 @@ namespace Application.DTOs
         public string UnitName { get; set; } = string.Empty;   
         public string Barcode { get; set; } = string.Empty;
         public decimal PiecesPerUnit { get; set; }
-        public string CurrencySymbol { get; set; } = string.Empty;
+        public string? CurrencySymbol { get; set; }
         public decimal SalePrice { get; set; }
     }
 }

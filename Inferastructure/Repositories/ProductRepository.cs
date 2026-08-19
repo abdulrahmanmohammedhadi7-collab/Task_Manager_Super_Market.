@@ -1,10 +1,8 @@
 ﻿using Application.DTOs;
-using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
 using Inferastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using System.Linq;
 
 namespace Inferastructure.Repositories;
 
@@ -23,45 +21,17 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
 
     public async Task<bool> IsValidLeafCategoryAsync(int categoryId)
     {
-        var category = await _dbContext.Categories.AsNoTracking()
-                                       .FirstOrDefaultAsync(c => c.CategoryId == categoryId);
-        if (category == null || category.IsActive == false) return false;
 
-        bool hasChildren = await _dbContext.Categories.AsNoTracking()
-                                         .AnyAsync(c => c.ParentCategoryId == categoryId);
-        return !hasChildren;
+        return await _dbContext.Categories.AsNoTracking()
+            .AnyAsync(c =>
+                c.CategoryId == categoryId &&
+                c.IsActive == true &&
+                !c.InverseParentCategory.Any()); // 🌟 Navigation Property حلت المشكلة بدون استعلامين
     }
-
-    public async Task<bool> IsProductNameUniqueAsync(string name, int? supplierId, int? excludeProductId = null)
+    public async Task<(IReadOnlyList<ProductAdminDto> Items, int TotalCount)> SearchProductsPagedAsync(
+       string? searchTerm, int? supplierId, bool? isActive, int pageNumber, int pageSize)
     {
-
-        return !await _dbContext.Products
-            .AsNoTracking()
-            .AnyAsync(p => p.Name == name && p.SupplierId == supplierId && p.ProductId != excludeProductId);
-    }
-
-    public async Task<IReadOnlyList<Product>> GetActiveProductsByCategoryIdAsync(int categoryId)
-    {
-        return await _dbContext.Products
-       .AsNoTracking() 
-       .Where(p => p.CategoryId == categoryId && p.IsActive == true)
-       .OrderBy(p => p.Name)
-       .ToListAsync();
-    }
-
-    public async Task<IReadOnlyList<Product>> GetActiveQuickItemsAsync()
-    {
-        return await _dbSet.AsNoTracking().Where(p => p.IsActive == true && p.IsQuickItem == true).ToListAsync();
-    }
-
-    public async Task<(IReadOnlyList<Product> Items, int TotalCount)> SearchProductsPagedAsync(
-    string? searchTerm, int? supplierId, bool? isActive, int pageNumber, int pageSize)
-    {
-        var query = _dbContext.Products
-            .AsNoTracking()
-            .Include(p => p.Category)
-            .Include(p => p.Supplier)
-            .AsQueryable();
+        var query = _dbSet.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
             query = query.Where(p => p.Name.Contains(searchTerm));
@@ -78,55 +48,37 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
             .OrderBy(p => p.Name)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
+            .Select(p => new ProductAdminDto
+            {
+                ProductId = p.ProductId,
+                Name = p.Name,
+                // EF Core ذكي! سيقوم بعمل LEFT JOIN لجلب الاسم فقط دون الحاجة לـ Include!
+                CategoryName = p.Category!.Name,
+                SupplierName = p.Supplier != null ? p.Supplier.Name : null,
+                IsActive = p.IsActive
+            })
             .ToListAsync();
 
         return (items, totalCount);
     }
 
-    public async Task<IReadOnlyList<Product>> GetLowStockProductsAsync()
+    public async Task<IReadOnlyList<LowStockProductDto>> GetLowStockProductsAsync()
     {
-        return await _dbContext.Products
-            .AsNoTracking() 
-            .Include(p => p.InventoryBalances)
-            .Where(p => p.IsActive == true
-                  
-                    && p.InventoryBalances.Sum(ib => ib.Quantity) <= p.MinStockLevel)
-            .OrderBy(p => p.Name)
-            .ToListAsync();
-    }
-    public async Task<ProductDetailsDto?> GetProductDetailsDtoAsync(int productId)
-    {
-        return await _dbContext.Products
-            .Where(p => p.ProductId == productId)
-            .Select(p => new ProductDetailsDto
+        return await _dbSet
+            .AsNoTracking()
+            .Where(p => p.IsActive == true && p.InventoryBalances.Sum(ib => ib.Quantity) <= p.MinStockLevel)
+            .Select(p => new LowStockProductDto
             {
                 ProductId = p.ProductId,
                 Name = p.Name,
-                CategoryId = p.CategoryId,
-                CategoryName = p.Category != null ? p.Category.Name : "غير محدد",
-                SupplierId = p.SupplierId,
-                SupplierName = p.Supplier != null ? p.Supplier.Name : null,
-                TaxClassId = p.TaxClassId,
-                TaxClassName = p.TaxClass.ClassName,
                 MinStockLevel = p.MinStockLevel,
-                ImagePath = p.ImagePath,
-                IsReturnable = p.IsReturnable,
-                IsQuickItem = p.IsQuickItem,
-                IsActive = p.IsActive,
-
-                CreatedAt = p.CreatedAt,
-                CreatedByUsername = p.CreatedByNavigation.Username,
-                LastModified = p.LastModified,
-                ModifiedByUsername = p.UserModifiedNavigation.Username,
-                DeactivatedDate = p.DeactivatedDate,
-                DeactivatedByUsername = p.DeactivatedByUser != null ? p.DeactivatedByUser.Username : null
+                CurrentTotalQuantity = p.InventoryBalances.Sum(ib => ib.Quantity)
             })
-        .FirstOrDefaultAsync();
+            .OrderBy(p => p.Name)
+            .ToListAsync();
     }
 
-    public async Task<bool> HasActiveProductsForSupplierAsync(int supplierId)
-    {
-        return await _dbSet.AsNoTracking()
-            .AnyAsync(p => p.SupplierId == supplierId && p.IsActive == true);
-    }
+  
+
+  
 }

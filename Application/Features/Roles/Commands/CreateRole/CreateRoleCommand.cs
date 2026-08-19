@@ -1,6 +1,7 @@
-﻿using MediatR;
+﻿using Application.Common.Models;
+using MediatR;
 
 namespace Application.Features.Roles.Commands.CreateRole
 {
-    public record CreateRoleCommand(string RoleName) : IRequest<int>;
+    public sealed record CreateRoleCommand(string RoleName) : IRequest<Result<int>>;
 }

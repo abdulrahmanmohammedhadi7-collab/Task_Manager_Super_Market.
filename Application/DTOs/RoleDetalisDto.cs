@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿
 
 namespace Application.DTOs
 {
@@ -17,5 +13,7 @@ namespace Application.DTOs
         public int UserModified { get; set; }
         public int? DeactivatedByUserId { get; set; }
         public DateTime? DeactivatedDate { get; set; }
+
+        public IReadOnlyList<UserInRoleDto>? Users { get; set; }
     }
 }

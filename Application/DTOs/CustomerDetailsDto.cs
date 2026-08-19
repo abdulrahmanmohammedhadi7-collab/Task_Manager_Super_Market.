@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿
 
 namespace Application.DTOs
 {
@@ -15,7 +11,6 @@ namespace Application.DTOs
 
         public decimal CurrentBalanceYER { get; set; }
         public decimal CurrentBalanceSAR { get; set; }
-
 
         public decimal OpeningBalanceYer { get; set; }
         public decimal OpeningBalanceSar { get; set; }
@@ -32,5 +27,7 @@ namespace Application.DTOs
         public int? DeactivatedByUserId { get; set; }
         public DateTime? DeactivatedDate { get; set; }
 
+        public decimal TotalCreditLimitYER { get; set; }
+      
     }
 }

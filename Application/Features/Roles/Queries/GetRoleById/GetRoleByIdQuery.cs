@@ -1,5 +1,6 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using MediatR;
 namespace Application.Features.Roles.Queries.GetRoleById;
 
-public record GetRoleByIdQuery(int RoleId) : IRequest<RoleDetalisDto>;
+public sealed record GetRoleByIdQuery(int RoleId) : IRequest<Result<RoleDetalisDto>>;

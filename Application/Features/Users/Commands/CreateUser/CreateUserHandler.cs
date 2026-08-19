@@ -1,11 +1,12 @@
-﻿using Application.Interfaces;
+﻿using Application.Common.Models;
+using Application.Interfaces;
 using Application.Interfaces.Security;
 using Domain.Entities;
 using MediatR;
 
 namespace Application.Features.Users.Commands.CreateUser;
 
-public class CreateUserHandler : IRequestHandler<CreateUserCommand, int>
+public class CreateUserHandler : IRequestHandler<CreateUserCommand,Result<int>>
 {
     private readonly IGenericRepository<User> _repository;
     private readonly IPasswordHasher _passwordHasher;
@@ -18,7 +19,7 @@ public class CreateUserHandler : IRequestHandler<CreateUserCommand, int>
         _currentUserService = currentUserService;
     }
 
-    public async Task<int> Handle(CreateUserCommand request, CancellationToken cancellationToken)
+    public async Task<Result<int>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
         var user = new User
         {
@@ -35,6 +36,6 @@ public class CreateUserHandler : IRequestHandler<CreateUserCommand, int>
         await _repository.AddAsync(user);
         await _repository.SaveChangesAsync();
 
-        return user.UserId;
+        return Result<int>.Success(user.UserId,201);
     }
 }

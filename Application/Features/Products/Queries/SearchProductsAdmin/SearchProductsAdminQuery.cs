@@ -4,7 +4,7 @@ using MediatR;
 
 namespace Application.Features.Products.Queries.SearchProductsAdmin
 {
-    public record SearchProductsAdminQuery(
+    public sealed record SearchProductsAdminQuery(
         string? SearchTerm,
         int? SupplierId,
         bool? IsActive,

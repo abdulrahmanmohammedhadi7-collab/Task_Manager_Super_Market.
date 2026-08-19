@@ -1,25 +1,22 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using Application.Exceptions;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
 using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
+
 using MediatR;
 
 namespace Application.Features.Products.Commands.DeactivateProducts
 {
-    public class DeactivateProductCommandHandler : IRequestHandler<DeactivateProductCommand, ActionResponse>
+    public class DeactivateProductCommandHandler : IRequestHandler<DeactivateProductCommand, Result<bool>>
     {
         private readonly IProductRepository _productRepo;
-        private readonly IInventoryBalanceRepository _inventoryRepo;
+        private readonly IGenericRepository<InventoryBalance> _inventoryRepo;
         private readonly ICurrentUserService _currentUser;
-        private readonly IProductUnitRepository _productUnitRepo;
+        private readonly IGenericRepository<ProductUnit> _productUnitRepo;
 
-        public DeactivateProductCommandHandler(
-            IProductRepository productRepo,
-            IInventoryBalanceRepository inventoryRepo, IProductUnitRepository productUnitRepository,
-            ICurrentUserService currentUser)
+        public DeactivateProductCommandHandler(  IProductRepository productRepo, IGenericRepository<InventoryBalance> inventoryRepo, IGenericRepository<ProductUnit> productUnitRepository,ICurrentUserService currentUser)
         {
             _productRepo = productRepo;
             _inventoryRepo = inventoryRepo;
@@ -27,32 +24,21 @@ namespace Application.Features.Products.Commands.DeactivateProducts
             _productUnitRepo = productUnitRepository;
         }
 
-        public async Task<ActionResponse> Handle(DeactivateProductCommand request, CancellationToken cancellationToken)
+        public async Task<Result<bool>> Handle(DeactivateProductCommand request, CancellationToken cancellationToken)
         {
 
             var product = await _productRepo.GetByIdAsync(request.ProductId);
 
             if (product == null)
-                throw new NotFoundException(nameof(Product), request.ProductId);
+                return Result<bool>.Failure("لا يمكن تعطيل المنتج لانه غير موجود",404);
 
             if (!product.IsActive)
-            {
-                return new ActionResponse
-                {
-                    Success = true,
-                    WasAlreadyInRequestedState = true,
-                    Message = "المنتج معطل مسبقا ."
-                };
-            }
+                return Result<bool>.SuccessWithNote(true, true, "المنتج معطل مسبقا");
 
-            bool hasBalance = await _inventoryRepo.HasPositiveBalanceAsync(request.ProductId);
+            bool HasPositiveBalance = await _inventoryRepo.AnyAsync(u => u.ProductId == request.ProductId && u.Quantity > 0);
 
-            if (hasBalance)
-            {
-                throw new BadRequestException(
-                    "لا يمكن إيقاف هذا المنتج لأن لديه رصيداً في المخازن. يرجى تصفير الرصيد أولاً."
-                );
-            }
+            if (HasPositiveBalance) 
+                return Result<bool>.Failure("لا يمكن إيقاف هذا المنتج لأن لديه رصيداً في المخازن. يرجى تصفير الرصيد أولاً.");
 
             product.IsActive = false;
             product.DeactivatedByUserId = _currentUser.UserId;
@@ -63,7 +49,8 @@ namespace Application.Features.Products.Commands.DeactivateProducts
 
             await _productRepo.UpdateAsync(product);
 
-            var unitEntities = await _productUnitRepo.GetUnitsByProductIdAndStatusToUpdateAsync(request.ProductId,true);
+
+            var unitEntities = await _productUnitRepo.GetListTrackedAsync(u=> u.ProductId == request.ProductId && u.IsActive == true);
 
             foreach (var unit in unitEntities)
             {
@@ -79,12 +66,7 @@ namespace Application.Features.Products.Commands.DeactivateProducts
 
             await _productRepo.SaveChangesAsync();
 
-            return new ActionResponse
-            {
-                Success = true,
-                WasAlreadyInRequestedState = false,
-                Message = "تم تعطيل المنتج بنجاح ."
-            };
+            return Result<bool>.Success(true);
         }
     }
 }

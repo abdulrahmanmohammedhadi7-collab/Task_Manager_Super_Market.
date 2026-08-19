@@ -27,7 +27,12 @@ namespace API.Controllers
             var command = new CreateCustomerCommand(request.Name, request.Phone, request.CreditLimitYER, request.CreditLimitSAR);
             var result = await _mediator.Send(command);
 
-            return Ok(new { Success = true, Data = result, Message = "تم إنشاء العميل بنجاح." });
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data ,Message = result.Message });
         }
 
         [HttpPut("{id}")]
@@ -36,7 +41,13 @@ namespace API.Controllers
         {
             var command = new UpdateCustomerCommand(id, request.Name, request.Phone, request.CreditLimitYER, request.CreditLimitSAR);
             var result = await _mediator.Send(command);
-            return Ok(new { Success = true, Data = result, Message = "تم تعديل العميل بنجاح." });
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode,new { Success = true, Message = result.Message });
         }
 
         [HttpPut("{id}/reactivate")]
@@ -44,18 +55,30 @@ namespace API.Controllers
         public async Task<IActionResult> ReactivateCustomer(int id)
         {
             var result = await _mediator.Send(new ReactivateCustomerCommand(id));
-            return Ok(new { result.Success, result.Message });
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
         [HttpPut("{id}/deactivate")]
         [Authorize(Policy = "DEACTIVATE_CUSTOMER")]
         public async Task<IActionResult> DeactivateCustomer(int id)
         {
             var result = await _mediator.Send(new DeactivateCustomerCommand(id));
-            return Ok(new { result.Success, result.Message });
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
 
-        [HttpGet("search")]
-        [Authorize(Policy = "SEARCH_CUSTOMERS")]
+        [HttpGet("GetCustomers")]
+        [Authorize(Policy = "VIEW_ALL_CUSTOMERS")]
         public async Task<IActionResult> GetCustomers()
         {
             var query = new GetCustomersQuery();
@@ -77,7 +100,13 @@ namespace API.Controllers
         public async Task<IActionResult> GetCustomerById(int id)
         {
             var result = await _mediator.Send(new GetCustomerByIdQuery(id));
-            return Ok(new { Success = true, Data = result, Message = "تم جلب تفاصيل العميل بنجاح." });
+            
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
+            }
+
+            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data ,Message = result.Message });
         }
     }
 }

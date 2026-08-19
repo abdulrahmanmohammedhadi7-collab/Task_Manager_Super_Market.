@@ -1,38 +1,36 @@
-﻿using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Application.Interfaces.Repositories;
-using Application.Interfaces.Security;
 using Domain.Entities;
 using MediatR;
 
 namespace Application.Features.Users.Commands.UpdateUser;
-public class UpdateUserNameHandler : IRequestHandler<UpdateUserCommand, bool>
+public class UpdateUserNameHandler : IRequestHandler<UpdateUserCommand,Result<bool>>
 {
-    private readonly IUserRepository _userRepository;
+    private readonly IGenericRepository<User> _userRepository;
     private readonly ICurrentUserService _currentUserService;
-    public UpdateUserNameHandler(IUserRepository userRepository, ICurrentUserService currentUserService)
+    public UpdateUserNameHandler(IGenericRepository<User> userRepository, ICurrentUserService currentUserService)
     {
         _userRepository = userRepository;
         _currentUserService = currentUserService;
     }
 
-    public async Task<bool> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
+    public async Task<Result<bool>> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
         var user = await _userRepository.GetByIdAsync(request.UserIdToUpdate);
 
         if (user == null)
-            throw new NotFoundException(nameof(User), request.UserIdToUpdate);
+            return Result<bool>.Failure("لا يمكن تعديل المستخدم لانه غير موجود", 404);
 
         if (!user.IsActive)
-            throw new BadRequestException("لا يمكن تعديل مستخدم معطّل. قم بتفعيله أولاً.");
+            return Result<bool>.Failure("لا يمكن تعديل مستخدم معطل.");
 
-        user.Username = request.Username;
+        user.Username = request.Username.Trim();
         user.LastModified = DateTime.UtcNow;
         user.UserModified = _currentUserService.UserId;
 
-        await _userRepository.UpdateAsync(user);
         await _userRepository.SaveChangesAsync();
 
-        return true;
+        return Result<bool>.Success(true);
     }
 }

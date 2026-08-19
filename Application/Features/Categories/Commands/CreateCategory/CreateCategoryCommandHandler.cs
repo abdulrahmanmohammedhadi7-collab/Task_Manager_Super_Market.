@@ -1,14 +1,12 @@
-﻿using Application.Exceptions;
+﻿using Application.Common.Models;
 using Application.Interfaces;
 using Domain.Entities;
-using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
 
 namespace Application.Features.Categories.Commands.CreateCategory;
 
 
-public class CreateCategoryHandler : IRequestHandler<CreateCategoryCommand, int>
+public class CreateCategoryHandler : IRequestHandler<CreateCategoryCommand, Result<int>>
 {
     private readonly ICategoryRepository _repository;
     private readonly ICurrentUserService _currentUserService; 
@@ -20,18 +18,15 @@ public class CreateCategoryHandler : IRequestHandler<CreateCategoryCommand, int>
         _currentUserService = currentUserService;
     }
 
-    public async Task<int> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
+    public async Task<Result<int>> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
     {
         if (request.ParentCategoryId.HasValue)
         {
             bool isParentActive = await _repository.AnyAsync( c => c.CategoryId == request.ParentCategoryId.Value && c.IsActive);
 
             if (!isParentActive)
-            {
-                throw new BadRequestException(
-                    "القسم الأب غير موجود أو غير نشط."
-                );
-            }
+                return Result<int>.Failure("القسم الأب غير موجود أو غير نشط.", 400);
+
         }
 
         var category = new Category
@@ -48,6 +43,6 @@ public class CreateCategoryHandler : IRequestHandler<CreateCategoryCommand, int>
         await _repository.AddAsync(category);
         await _repository.SaveChangesAsync();
 
-        return category.CategoryId;
+        return Result<int>.Success(category.CategoryId,201);
     }
 }
