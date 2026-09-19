@@ -1,7 +1,7 @@
 ﻿using Application.Common.Models;
 using Application.Interfaces;
+using Domain.Entities;
 using MediatR;
-using System.Numerics;
 
 
 namespace Application.Features.Suppliers.Commands.UpdateSuppliers
@@ -11,13 +11,14 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
     {
         private readonly ISupplierRepository _repository;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IGenericRepository<Currency> _currencyRepo;
 
         public UpdateSupplierCommandHandler(
-            ISupplierRepository repository,
-            ICurrentUserService currentUserService)
+            ISupplierRepository repository, IGenericRepository<Currency> currencyRepo,ICurrentUserService currentUserService)
         {
             _repository = repository;
             _currentUserService = currentUserService;
+            _currencyRepo = currencyRepo;
         }
 
         public async Task<Result<bool>> Handle(UpdateSupplierCommand request, CancellationToken cancellationToken)
@@ -30,10 +31,21 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
             if (!supplier.IsActive)
                 return Result<bool>.Failure("لا يمكن تعديل مورد معطل");
 
+            bool isChangingCurrency = supplier.DefaultCurrencyId != request.DefaultCurrencyId;
+            if (isChangingCurrency)
+            {
+                bool isCurrencyActive = await _currencyRepo.AnyAsync(c => c.CurrencyId == request.DefaultCurrencyId && c.IsActive);
+                if (!isCurrencyActive)
+                {
+                    return Result<bool>.Failure("العملة المحدده غير موجودة او معطلة. يرجى اختيار عملة صالحة.", 404);
+                }
+            }
 
-            supplier.Name = request.Name;
+
+            supplier.Name = request.Name.Trim();
             supplier.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
             supplier.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+            supplier.DefaultCurrencyId = request.DefaultCurrencyId;
             supplier.LastModified = DateTime.UtcNow;
             supplier.UserModified = _currentUserService.UserId;
 

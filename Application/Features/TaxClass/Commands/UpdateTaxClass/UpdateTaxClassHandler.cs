@@ -29,6 +29,9 @@ namespace Application.Features.TaxClass.Commands.UpdateTaxClass
                 return Result<bool>.Failure("لا يمكن تعديل فئة معطلة. قم بتفعيلها أولاً.", 400);
 
             taxClass.ClassName = request.ClassName.Trim();
+            taxClass.CalculationType = request.CalculationType.ToUpper();
+            taxClass.DefaultRate = request.DefaultRate;
+            taxClass.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
             taxClass.LastModified = DateTime.UtcNow;
             taxClass.UserModified = _currentUser.UserId;
 

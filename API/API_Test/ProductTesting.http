@@ -94,12 +94,6 @@ Authorization: Bearer {{token}}
 GET {{HostAddress}}/api/products/quick-items
 Authorization: Bearer {{token}}
 
-
-### 8️⃣ جلب المنتجات النشطة داخل قسم معين 
-GET {{HostAddress}}/api/products/category/{{CategoryId}}/active
-Authorization: Bearer {{token}}
-
-
 ### 9️⃣ جلب تقرير النواقص (Low Stock)
 GET {{HostAddress}}/api/products/low-stock
 Authorization: Bearer {{token}}

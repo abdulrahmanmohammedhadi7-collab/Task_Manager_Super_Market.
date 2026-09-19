@@ -2,6 +2,7 @@
 
 using Application.Common.Models;
 using Application.Interfaces;
+using Domain.Entities;
 using MediatR;
 
 namespace Application.Features.TaxClass.TaxRateHistory.Commands.AddTaxRate
@@ -23,26 +24,44 @@ namespace Application.Features.TaxClass.TaxRateHistory.Commands.AddTaxRate
         public async Task<Result<int>> Handle(AddTaxRateCommand request, CancellationToken cancellationToken)
         {
 
-          if(!await _taxClassRepo.AnyAsync(t => t.TaxClassId == request.TaxClassId && t.IsActive == true))
-              return Result<int>.Failure("الفئة الضريبية غير موجودة أو معطلة. لا يمكن إضافة نسبة لها." ,404);
+            // جلب (فئة الضريبة) للتأكد من وجودها ونوعها
+            var taxClass = await _taxClassRepo.GetByIdAsync(request.TaxClassId);
+
+            if (taxClass == null)
+                return Result<int>.Failure("فئة الضريبة غير موجودة.", 404);
+
+            if (!taxClass.IsActive)
+                return Result<int>.Failure("لا يمكن إضافة تسعيرة لفئة ضريبية معطلة. قم بتفعيلها أولاً.", 400);
+
+            // 🌟 حماية محاسبية: التأكد أن النسبة المدخلة تتوافق مع "نوع" الفئة (نسبة أم ثابت أم معفي)
+            if (taxClass.CalculationType == "EXEMPT" && request.RatePercentage != 0)
+                return Result<int>.Failure("هذه الفئة معفاة (EXEMPT)، يجب أن يكون المقدار المدخل صفراً دائماً.", 400);
+
+            if (taxClass.CalculationType == "PERCENTAGE" && (request.RatePercentage < 0 || request.RatePercentage > 100))
+                return Result<int>.Failure("هذه الفئة (نسبة مئوية)، يجب أن يكون الرقم المُدخل بين 0 و 100.", 400);
+
+            if (taxClass.CalculationType == "FIXED" && request.RatePercentage < 0)
+                return Result<int>.Failure("هذه الفئة (مبلغ ثابت)، لا يمكن أن يكون المبلغ سالباً.", 400);
 
 
             int adminId = _currentUser.UserId;
             DateTime now = DateTime.UtcNow;
 
 
-            var activeRate = await _rateRepo.GetTrackedAsync(r => r.TaxClassId == request.TaxClassId && r.IsActive == true);
+            var activeRate = await _rateRepo.GetTrackedAsync(r => r.TaxClassId == request.TaxClassId && r.IsActive == true && r.IsCurrent == true);
 
-            // إذا كان هناك נسبة قديمة، نعطلها
+            // إذا كان هناك تسعيره قديمة، نعطلها
             if (activeRate != null)
             {
-                // פحص: هل المدير يحاول إضافة نفس הנسبة الموجودة أصلاً؟
                 if (activeRate.RatePercentage == request.RatePercentage)
                 {
-                    return Result<int>.Failure($"النسبة {request.RatePercentage}% هي النسبة الفعالة حالياً بالفعل.", 400);
+                    return Result<int>.Failure($"التسعيرة {request.RatePercentage}% هي الفعالة حالياً بالفعل.", 400);
                 }
 
-                activeRate.IsActive = false;
+
+                // 🌟 عزل السعر القديم (لا نحذفه، بل ننهي صلاحيته רק)
+                activeRate.IsCurrent = false;   // لم يعد הוא السعر اللحظي
+                activeRate.EndDate = now;       // انتهى عمره בهذه الثانية
                 activeRate.DeactivatedByUserId = adminId;
                 activeRate.DeactivatedDate = now;
                 activeRate.LastModified = now;
@@ -56,6 +75,7 @@ namespace Application.Features.TaxClass.TaxRateHistory.Commands.AddTaxRate
                 TaxClassId = request.TaxClassId,
                 RatePercentage = request.RatePercentage,
                 EffectiveDate = now, // تبدأ من هذه اللحظة
+                IsCurrent = true,
                 IsActive = true,
 
                 CreatedAt = now,

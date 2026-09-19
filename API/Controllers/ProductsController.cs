@@ -9,7 +9,6 @@ using Application.Features.Products.ProductUnits.Commands.RaactiveProductUnit;
 using Application.Features.Products.ProductUnits.Commands.UpdateProductUnit;
 using Application.Features.Products.ProductUnits.Queries.GetUnitByBarcode;
 using Application.Features.Products.ProductUnits.Queries.GetUnitsProductById;
-using Application.Features.Products.Queries.GetActiveProductsByCategory;
 using Application.Features.Products.Queries.GetLowStockProducts;
 using Application.Features.Products.Queries.GetProductById;
 using Application.Features.Products.Queries.GetQuickItems;
@@ -85,19 +84,11 @@ namespace API.Controllers
 
         [HttpGet("search")]
         [Authorize(Policy = "MANAGE_PRODUCTS_SEARCH")]
-        public async Task<IActionResult> SearchAdmin([FromQuery] SearchProductsRequest request)
+        public async Task<IActionResult> LoadAndSearchProducts([FromQuery] LoadAndSearchProducts request)
         {
-            var query = new SearchProductsAdminQuery(request.SearchTerm, request.SupplierId, request.IsActive, request.PageNumber, request.PageSize);
+            var query = new LoadAndSearchProductsQuery(request.SearchTerm, request.CategoryId , request.SupplierId, request.IsActive, request.PageNumber, request.PageSize);
             var result = await _mediator.Send(query);
             return Ok(new { Success = true, Data = result, Message = "تم البحث بنجاح." });
-        }
-
-        [HttpGet("category/{categoryId:int}/active")]
-        [Authorize(Policy = "VIEW_ACTIVE_PRODUCT_BY_CATEGORY")]
-        public async Task<IActionResult> GetActiveProductsByCategory(int categoryId)
-        {
-            var result = await _mediator.Send(new GetActiveProductsByCategoryQuery(categoryId));
-            return Ok(new { Success = true, Data = result, Message = "تم جلب منتجات القسم بنجاح." });
         }
 
         [HttpGet("quick-items")]

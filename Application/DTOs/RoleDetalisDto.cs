@@ -14,6 +14,6 @@ namespace Application.DTOs
         public int? DeactivatedByUserId { get; set; }
         public DateTime? DeactivatedDate { get; set; }
 
-        public IReadOnlyList<UserInRoleDto>? Users { get; set; }
+        public UserInRoleDto[]? Users { get; set; }
     }
 }

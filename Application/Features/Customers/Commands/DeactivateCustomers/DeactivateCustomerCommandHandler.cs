@@ -6,15 +6,15 @@ namespace Application.Features.Customers.Commands.DeactivateCustomers
 {
     public class DeactivateCustomerCommandHandler : IRequestHandler<DeactivateCustomerCommand, Result<bool>>
     {
-        private readonly ICustomerRepository _repo;
+        private readonly ICustomerRepository _CustomerRepo;
         private readonly ICurrentUserService _user;
 
         public DeactivateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
-        { _repo = repo; _user = user; }
+        { _CustomerRepo = repo; _user = user; }
 
         public async Task<Result<bool>> Handle(DeactivateCustomerCommand request, CancellationToken cancellationToken)
         {
-            var customer = await _repo.GetByIdAsync(request.CustomerId);
+            var customer = await _CustomerRepo.GetByIdAsync(request.CustomerId);
 
             if (customer == null)
                 return Result<bool>.Failure("لا يمكن تعطيل العميل لانه غير موجود");
@@ -22,9 +22,10 @@ namespace Application.Features.Customers.Commands.DeactivateCustomers
             if (!customer.IsActive)
                 return Result<bool>.SuccessWithNote(true, wasAlreadyInState: true, "العميل معطل مسبقا");
 
-
-            if (customer.CurrentBalanceYer != 0 || customer.CurrentBalanceSar != 0)
+            bool hasOutstandingBalance = await _CustomerRepo.HasAnyOutstandingBalanceAsync(request.CustomerId);
+            if (hasOutstandingBalance)
                 return Result<bool>.Failure("لا يمكن إيقاف هذا العميل لأن حسابه غير مصفر. يجب تسوية ديونه أو مستحقاته أولاً.");
+
 
             customer.IsActive = false;
             customer.DeactivatedByUserId = _user.UserId;
@@ -33,7 +34,7 @@ namespace Application.Features.Customers.Commands.DeactivateCustomers
             customer.LastModified = DateTime.UtcNow;
             customer.UserModified = _user.UserId;
 
-            await _repo.SaveChangesAsync();
+            await _CustomerRepo.SaveChangesAsync();
 
             return Result<bool>.Success(true);
         }

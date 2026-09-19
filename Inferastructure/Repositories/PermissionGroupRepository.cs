@@ -30,7 +30,7 @@ namespace Inferastructure.Repositories
                             PermissionId = p.PermissionId,
                             PermissionCode = p.PermissionCode,
                             Description = p.Description
-                        }).ToList()
+                        }).ToArray()
                 })
                 .ToListAsync();
         }

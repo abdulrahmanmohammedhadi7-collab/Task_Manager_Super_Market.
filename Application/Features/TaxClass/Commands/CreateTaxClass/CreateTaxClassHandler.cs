@@ -22,6 +22,9 @@ namespace Application.Features.TaxClass.Commands.CreateTaxClass
             var taxCalss = new Domain.Entities.TaxClass
             {
                 ClassName = request.ClassName.Trim(),
+                CalculationType = request.CalculationType.ToUpper(),
+                DefaultRate = request.DefaultRate,
+                Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = adminId,

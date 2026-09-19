@@ -25,8 +25,15 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
+            builder.Property(x => x.CalculationType).IsRequired().HasMaxLength(20);
+            builder.Property(x => x.Description) .HasMaxLength(500);
 
-                builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TaxClassCreatedByNavigations)
+            builder.Property(x => x.DefaultRate).IsRequired().HasPrecision(18, 4).HasDefaultValue(0);
+
+            // 🌟 2. قيد الـ Check החדيد في הדاتابيز
+            builder.ToTable(t => t.HasCheckConstraint("CK_TaxClass_CalcType", "([CalculationType] IN ('PERCENTAGE', 'FIXED', 'EXEMPT'))"));
+
+            builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TaxClassCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_TaxClass_CreatedBy");

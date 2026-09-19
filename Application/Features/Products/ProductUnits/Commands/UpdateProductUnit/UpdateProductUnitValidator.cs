@@ -16,6 +16,10 @@ namespace Application.Features.Products.ProductUnits.Commands.UpdateProductUnit
             RuleFor(x => x.UnitId)
               .GreaterThan(0).WithMessage("معرف الوحدة غير صالح.");
 
+
+            RuleFor(x => x.ProductId)
+                .GreaterThan(0).WithMessage("يجب اختيار منتج صالح.");
+
             RuleFor(x => x.CurrencyId)
                 .GreaterThan(0).WithMessage("يجب اختيار عملة صالحة.");
 

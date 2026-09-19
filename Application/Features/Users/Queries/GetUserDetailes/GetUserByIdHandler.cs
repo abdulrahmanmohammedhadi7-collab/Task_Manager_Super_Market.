@@ -38,7 +38,7 @@ public class GetUserByIdHandler : IRequestHandler<GetUserByIdQuery, Result<UserD
                          {
                              RoleId = ur.RoleId,
                              RoleName = ur.Role.RoleName
-                         }).ToList()
+                         }).ToArray()
             });
 
         if (userDetails == null)

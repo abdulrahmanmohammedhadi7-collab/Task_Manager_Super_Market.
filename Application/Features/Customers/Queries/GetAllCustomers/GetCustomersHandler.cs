@@ -22,8 +22,6 @@ namespace Application.Features.Customers.Queries.GetAllCustomers
                 CustomerId = c.CustomerId,
                 Name = c.Name,
                 Phone = c.Phone,
-                CurrentBalanceYER = c.CurrentBalanceYer,
-                CurrentBalanceSAR = c.CurrentBalanceSar,
                 IsActive = c.IsActive
             });
 

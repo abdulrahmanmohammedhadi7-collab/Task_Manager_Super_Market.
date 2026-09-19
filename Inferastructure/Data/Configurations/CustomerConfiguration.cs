@@ -22,18 +22,6 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-                builder.Property(e => e.CreditLimitSar)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("CreditLimitSAR");
-                builder.Property(e => e.CreditLimitYer)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("CreditLimitYER");
-                builder.Property(e => e.CurrentBalanceSar)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("CurrentBalanceSAR");
-                builder.Property(e => e.CurrentBalanceYer)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("CurrentBalanceYER");
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
@@ -41,20 +29,19 @@ namespace Inferastructure.Data.Configurations
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.Name).HasMaxLength(150);
-                builder.Property(e => e.OpeningBalanceSar)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("OpeningBalanceSAR");
-                builder.Property(e => e.OpeningBalanceYer)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("OpeningBalanceYER");
                 builder.Property(e => e.Phone).HasMaxLength(9);
+                builder.Property(c => c.DefaultCurrencyId).IsRequired().HasDefaultValue(1);
+                builder.Property(c => c.CreditLimit).HasPrecision(18, 2).IsRequired().HasDefaultValue(0);
 
-                builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.CustomerCreatedByNavigations)
+            builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.CustomerCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_Customers_CreatedBy");
-
-                builder.HasOne(d => d.DeactivatedByUser).WithMany(p => p.CustomerDeactivatedByUsers)
+            builder.HasOne(c => c.DefaultCurrency)
+                     .WithMany()
+                     .HasForeignKey(c => c.DefaultCurrencyId)
+                     .OnDelete(DeleteBehavior.Restrict);
+            builder.HasOne(d => d.DeactivatedByUser).WithMany(p => p.CustomerDeactivatedByUsers)
                     .HasForeignKey(d => d.DeactivatedByUserId)
                     .HasConstraintName("FK__Customers__Deact__3E1D39E1");
 

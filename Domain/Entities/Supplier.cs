@@ -11,13 +11,7 @@ public partial class Supplier
 
     public string? Phone { get; set; }
 
-    public decimal OpeningBalanceYer { get; set; }
-
-    public decimal OpeningBalanceSar { get; set; }
-
-    public decimal CurrentBalanceYer { get; set; }
-
-    public decimal CurrentBalanceSar { get; set; }
+    public int DefaultCurrencyId { get; set; }
 
     public string? Notes { get; set; }
 
@@ -36,6 +30,8 @@ public partial class Supplier
     public DateTime? DeactivatedDate { get; set; }
 
     public virtual ICollection<CashTransaction> CashTransactions { get; set; } = new List<CashTransaction>();
+
+    public virtual Currency DefaultCurrency { get; set; } = null!;
 
     public virtual User CreatedByNavigation { get; set; } = null!;
 

@@ -3,5 +3,5 @@ using MediatR;
 
 namespace Application.Features.TaxClass.Commands.CreateTaxClass
 {
-  public sealed record CreateTaxClassCommand(string ClassName) : IRequest<Result<int>>;
+  public sealed record CreateTaxClassCommand(string ClassName, string CalculationType, decimal DefaultRate, string? Description) : IRequest<Result<int>>;
 }

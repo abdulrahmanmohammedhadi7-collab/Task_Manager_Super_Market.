@@ -30,7 +30,7 @@ namespace API.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateTaxClass([FromBody] CreateTaxClassRequest request)
         {
-            var command = new CreateTaxClassCommand(request.ClassName);
+            var command = new CreateTaxClassCommand(request.ClassName, request.CalculationType,request.DefaultRate, request.Description);
             var result = await _mediator.Send(command);
 
             if (!result.IsSuccess)
@@ -45,7 +45,7 @@ namespace API.Controllers
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateTaxClass(int id, [FromBody] UpdateTaxClassRequest request)
         {
-            var command = new UpdateTaxClassCommand(id, request.ClassName);
+            var command = new UpdateTaxClassCommand(id, request.ClassName, request.CalculationType,request.DefaultRate, request.Description);
             var result = await _mediator.Send(command);
 
             if (!result.IsSuccess)

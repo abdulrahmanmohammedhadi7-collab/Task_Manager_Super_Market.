@@ -42,7 +42,6 @@ CREATE TABLE Products (
     -- مفاتيح الربط (Foreign Keys) مع الجداول الأخرى
     CategoryID INT FOREIGN KEY REFERENCES Categories(CategoryID), 
     SupplierID INT FOREIGN KEY REFERENCES Suppliers(SupplierID), 
-    BaseCurrencyID INT NOT NULL DEFAULT 1 FOREIGN KEY REFERENCES Currencies(CurrencyID),
     TaxClassID INT NOT NULL DEFAULT 1 FOREIGN KEY REFERENCES TaxClasses(TaxClassID),
     
     -- خصائص المنتج

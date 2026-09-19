@@ -1,5 +1,6 @@
 ﻿using Application.Common.Models;
 using Application.Interfaces;
+using Domain.Entities;
 using MediatR;
 
 
@@ -22,6 +23,7 @@ namespace Application.Features.Customers.Commands.ReactivateCustomers
 
             if (customer.IsActive)
                 return Result<bool>.SuccessWithNote(true, wasAlreadyInState: true, "العميل مفعل مسبقا");
+
 
             customer.IsActive = true;
             customer.DeactivatedByUserId = null;

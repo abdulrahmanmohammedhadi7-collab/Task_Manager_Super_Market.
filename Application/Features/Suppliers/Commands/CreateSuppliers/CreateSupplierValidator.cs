@@ -26,6 +26,10 @@ namespace Application.Features.Suppliers.Commands.CreateSuppliers
                 .MustAsync(async (name, ct) => !await repo.AnyAsync(s => s.Name == name.Trim()))
                 .WithMessage(x => $"اسم المورد '{x.Name.Trim()}' مسجل مسبقاً.");
 
+            RuleFor(x => x.DefaultCurrencyId)
+                .GreaterThan(0).WithMessage("رقم العمله يجب ان يكون رقم صحيحا اكبر من الصفر");
+
+
             RuleFor(x => x.Phone)
               .Must(IsValidPhoneNumber) 
               .WithMessage("رقم الهاتف غير صالح. (اليمن: الجوال 9 أرقام، الأرضي 8 أرقام، والخليج يبدأ بـ +).")

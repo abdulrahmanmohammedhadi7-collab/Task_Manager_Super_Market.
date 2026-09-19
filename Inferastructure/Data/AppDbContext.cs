@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Inferastructure.Data;
 
-public  class AppDbContext : DbContext
+public class AppDbContext : DbContext
 {
     public AppDbContext()
     {
@@ -108,26 +108,21 @@ public  class AppDbContext : DbContext
     public virtual DbSet<TransferDetail> TransferDetails { get; set; }
 
     public virtual DbSet<TransferOrder> TransferOrders { get; set; }
-
+    public DbSet<OpeningBalance> OpeningBalances { get; set; }
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<UserRole> UserRoles { get; set; }
 
     public virtual DbSet<ViewCurrentSarrate> ViewCurrentSarrates { get; set; }
 
-    public virtual DbSet<ViewCustomerBalance> ViewCustomerBalances { get; set; }
-
-    public virtual DbSet<ViewCustomerCreditStatus> ViewCustomerCreditStatuses { get; set; }
-
-    public virtual DbSet<ViewCustomerOpeningBalance> ViewCustomerOpeningBalances { get; set; }
-
     public virtual DbSet<ViewInventoryValuation> ViewInventoryValuations { get; set; }
 
     public virtual DbSet<ViewPurchaseInvoicesCalculated> ViewPurchaseInvoicesCalculateds { get; set; }
 
-    public virtual DbSet<ViewSupplierBalance> ViewSupplierBalances { get; set; }
+    public DbSet<ViewSupplierFullDetails> ViewSupplierFullDetails { get; set; }
 
-    public virtual DbSet<ViewSupplierOpeningBalance> ViewSupplierOpeningBalances { get; set; }
+    public DbSet<ViewCustomerFullDetails> ViewCustomerFullDetails { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
    

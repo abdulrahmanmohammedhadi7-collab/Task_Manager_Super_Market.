@@ -12,9 +12,12 @@ namespace Application.Features.TaxClass.TaxRateHistory.Commands.AddTaxRate
             CascadeMode = CascadeMode.StopOnFirstFailure;
 
             RuleFor(x => x.RatePercentage)
-                .InclusiveBetween(0, 100)
-                .WithMessage("نسبة الضريبة يجب أن تكون بين 0 و 100.");
+                .GreaterThanOrEqualTo(0)
+                .WithMessage("قيمة الضريبة لا يمكن أن تكون سالبة.");
 
+            RuleFor(x => x.TaxClassId)
+                .GreaterThan(0).WithMessage("معرف فئة الضريبة غير صالح.");
+              
         }
     }
 }

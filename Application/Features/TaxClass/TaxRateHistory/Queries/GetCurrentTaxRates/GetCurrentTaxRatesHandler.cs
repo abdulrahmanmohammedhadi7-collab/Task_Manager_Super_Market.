@@ -24,9 +24,11 @@ namespace Application.Features.TaxClass.TaxRateHistory.Queries.GetCurrentTaxRate
                     ClassName = r.TaxClass.ClassName, 
                     RatePercentage = r.RatePercentage,
                     EffectiveDate = r.EffectiveDate,
+                    EndDate = r.EndDate, 
+                    IsCurrent = r.IsCurrent,
                     IsActive = r.IsActive
                 }
-                , predicate: r => r.IsActive == true && r.TaxClass.IsActive == true);
+                , predicate: r => r.IsCurrent == true && r.IsActive == true && r.TaxClass.IsActive == true);
         }
     }
 }

@@ -13,6 +13,10 @@ public partial class TaxRateHistory
 
     public DateTime EffectiveDate { get; set; }
 
+    public DateTime? EndDate { get; set; }
+
+    public bool IsCurrent { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }

@@ -39,9 +39,7 @@ namespace Application.Features.Customers.Commands.CreateCustomers
                 .MustAsync(async (phone, ct) => string.IsNullOrEmpty(phone) || !await _repo.AnyAsync(c => c.Phone == phone.Trim()))
                 .WithMessage("رقم الهاتف مسجل لعميل آخر.");
 
-            RuleFor(x => x.CreditLimitYER).GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني لا يمكن أن يكون سالباً.");
-            RuleFor(x => x.CreditLimitSAR).GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني لا يمكن أن يكون سالباً.");
-
+            RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني لا يمكن أن يكون سالباً.");
 
         }
 

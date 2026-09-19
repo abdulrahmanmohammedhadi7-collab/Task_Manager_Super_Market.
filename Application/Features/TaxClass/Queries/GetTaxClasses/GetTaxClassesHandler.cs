@@ -22,6 +22,9 @@ namespace Application.Features.TaxClass.Queries.GetTaxClasses
              {
                  TaxClassId = t.TaxClassId,
                  ClassName = t.ClassName,
+                 CalculationType = t.CalculationType,
+                 DefaultRate = t.DefaultRate,
+                 Description = t.Description,
                  IsActive = t.IsActive
              });
         }

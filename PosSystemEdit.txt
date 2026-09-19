@@ -1,0 +1,1418 @@
+
+-- ==========================================
+-- STAGE 1: THE CORE
+-- ==========================================
+
+CREATE TABLE Users (
+    UserID INT PRIMARY KEY IDENTITY(1,1),
+    Username NVARCHAR(50) NOT NULL UNIQUE,
+    PasswordHash NVARCHAR(256) NOT NULL, 
+    IsActive BIT DEFAULT 1,
+    LastLoginDate DATETIME2(3) NULL,    
+    FailedLoginAttempts INT DEFAULT 0,  
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NULL, 
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NULL,
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CHK_PasswordHash_MinLen CHECK (LEN(PasswordHash) >= 60),
+    CONSTRAINT CK_Username_NoSpaces CHECK (
+        Username NOT LIKE '% %' 
+        AND LEN(LTRIM(RTRIM(Username))) >= 3
+    ),
+    CONSTRAINT CK_Users_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+INSERT INTO Users (Username, PasswordHash) VALUES ('SYSTEM', 'NO_PASSWORD_HASH_NEEDED_000000000000000000000000000000000000');
+GO
+UPDATE Users SET CreatedBy = 1, UserModified = 1 WHERE UserID = 1;
+GO
+ALTER TABLE Users ALTER COLUMN CreatedBy INT NOT NULL;
+ALTER TABLE Users ALTER COLUMN UserModified INT NOT NULL;
+ALTER TABLE Users ADD CONSTRAINT FK_Users_CreatedBy FOREIGN KEY (CreatedBy) REFERENCES Users(UserID);
+ALTER TABLE Users ADD CONSTRAINT FK_Users_UserModified FOREIGN KEY (UserModified) REFERENCES Users(UserID);
+GO
+
+CREATE TRIGGER TRG_ProtectSystemUser
+ON Users INSTEAD OF DELETE AS
+BEGIN
+    IF EXISTS (SELECT 1 FROM deleted WHERE UserID = 1)
+        RAISERROR('The SYSTEM user cannot be deleted.', 16, 1);
+    ELSE
+        DELETE FROM Users WHERE UserID IN (SELECT UserID FROM deleted);
+END;
+GO
+
+CREATE TRIGGER TRG_ProtectSystemUser_SoftDelete
+ON Users AFTER UPDATE
+AS
+BEGIN
+    IF EXISTS (SELECT 1 FROM inserted WHERE UserID = 1 AND IsActive = 0)
+    BEGIN
+        RAISERROR('The SYSTEM user cannot be deactivated.', 16, 1);
+        ROLLBACK TRANSACTION;
+    END
+END;
+GO
+
+
+-- ==========================================
+-- STAGE 2: LEVEL 1 DEPENDENCIES
+-- ==========================================
+
+CREATE TABLE Locations (
+    LocationID INT PRIMARY KEY IDENTITY(1,1),
+    LocationName NVARCHAR(100) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Locations_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Locations_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_LocationName_Length CHECK (LEN(LTRIM(RTRIM(LocationName))) >= 3),
+    CONSTRAINT CK_Locations_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO Locations (LocationName, CreatedBy, UserModified) VALUES ('Main Warehouse', 1, 1);
+GO
+
+CREATE TABLE Settings (
+    SettingID INT PRIMARY KEY IDENTITY(1,1),
+    SettingKey NVARCHAR(50) NOT NULL UNIQUE,
+    SettingValue NVARCHAR(MAX) NOT NULL,
+    Description NVARCHAR(250) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Settings_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Settings_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_SettingKey_Format CHECK (SettingKey NOT LIKE ' %' AND LEN(SettingKey) >= 3),
+    CONSTRAINT CK_SettingValue_NotEmpty CHECK (LEN(LTRIM(RTRIM(SettingValue))) > 0),
+    CONSTRAINT CK_Settings_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE TABLE PaymentMethods (
+    MethodID INT PRIMARY KEY IDENTITY(1,1),
+    MethodName NVARCHAR(50) NOT NULL,
+    RequiresReference BIT DEFAULT 0,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PaymentMethod_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PaymentMethod_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT UQ_MethodName UNIQUE (MethodName),
+    CONSTRAINT CK_MethodName_Length CHECK (LEN(LTRIM(RTRIM(MethodName))) >= 3),
+    CONSTRAINT CK_MethodName_Clean CHECK (MethodName NOT LIKE ' %' AND MethodName NOT LIKE '%  %'),
+    CONSTRAINT CK_PaymentMethods_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO PaymentMethods (MethodName, RequiresReference, CreatedBy, UserModified)
+VALUES ('Cash', 0, 1, 1), ('Bank Transfer', 1, 1, 1), ('Credit Card', 1, 1, 1);
+GO
+
+CREATE TABLE Currencies (
+    CurrencyID INT PRIMARY KEY IDENTITY(1,1),
+    CurrencyCode NVARCHAR(3) NOT NULL,
+    CurrencyName NVARCHAR(50) NOT NULL,
+    Symbol NVARCHAR(5)  NULL,
+    IsActive BIT DEFAULT 1,
+    IsBase BIT DEFAULT 0,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Currency_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Currency_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT UQ_CurrencyCode UNIQUE (CurrencyCode),
+    CONSTRAINT UQ_CurrencyName UNIQUE (CurrencyName),
+    CONSTRAINT CK_CurrencyCode_Length CHECK (LEN(CurrencyCode) = 3),
+    CONSTRAINT CK_CurrencyName_NotEmpty CHECK (LEN(LTRIM(RTRIM(CurrencyName))) >= 3),
+    CONSTRAINT CK_Symbol_NotEmpty CHECK (LEN(LTRIM(RTRIM(Symbol))) >= 1),
+    CONSTRAINT CK_CurrencyCode_Clean CHECK (CurrencyCode NOT LIKE '% %' AND CurrencyCode = UPPER(CurrencyCode)),
+    CONSTRAINT CK_Currencies_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE UNIQUE INDEX UIX_OnlyOneBaseCurrency ON Currencies(IsBase) WHERE IsBase = 1;
+GO
+INSERT INTO Currencies (CurrencyCode, CurrencyName, Symbol, IsBase, CreatedBy, UserModified)
+VALUES ('YER', 'Yemeni Rial', '﷼', 1, 1, 1), ('USD', 'US Dollar', '$', 0, 1, 1), ('SAR', 'Saudi Riyal', 'ر.س', 0, 1, 1);
+GO
+
+CREATE TABLE AccountTypes (
+    AccountTypeID INT PRIMARY KEY IDENTITY(1,1),
+    TypeName NVARCHAR(50) NOT NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_AccountType_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_AccountType_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT UQ_AccountTypeName UNIQUE (TypeName),
+    CONSTRAINT CK_AccountType_Length CHECK (LEN(LTRIM(RTRIM(TypeName))) >= 3),
+    CONSTRAINT CK_AccountType_Clean CHECK (TypeName NOT LIKE ' %' AND TypeName NOT LIKE '%  %'),
+    CONSTRAINT CK_AccountTypes_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO AccountTypes (TypeName, CreatedBy, UserModified) VALUES ('Cash', 1, 1), ('Bank', 1, 1), ('Credit', 1, 1), ('Investment', 1, 1);
+GO
+
+CREATE TABLE PromoTypes (
+    PromoTypeID INT PRIMARY KEY IDENTITY(1,1),
+    TypeName NVARCHAR(50) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PromoType_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PromoType_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PromoType_Length CHECK (LEN(LTRIM(RTRIM(TypeName))) >= 3),
+    CONSTRAINT CK_PromoType_Clean CHECK (TypeName NOT LIKE ' %' AND TypeName NOT LIKE '%  %'),
+    CONSTRAINT CK_PromoTypes_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO PromoTypes (TypeName, CreatedBy, UserModified) VALUES ('Discount', 1, 1), ('BOGO', 1, 1), ('Bundle', 1, 1);
+GO
+CREATE TABLE PromotionTargets (
+    TargetID INT PRIMARY KEY IDENTITY(1,1),
+    TargetName NVARCHAR(50) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PromotionTargets_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PromotionTargets_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_TargetName_Length CHECK (LEN(LTRIM(RTRIM(TargetName))) >= 3),
+    CONSTRAINT CK_TargetName_Clean CHECK (TargetName NOT LIKE ' %' AND TargetName NOT LIKE '%  %'),
+    CONSTRAINT CK_PromotionTargets_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO PromotionTargets (TargetName, CreatedBy, UserModified) VALUES ('All', 1, 1), ('Category', 1, 1), ('Product', 1, 1);
+GO
+
+-- ==========================================
+-- Customers & Suppliers 
+-- ==========================================
+CREATE TABLE Customers (
+    CustomerID INT PRIMARY KEY IDENTITY(1,1), 
+    Name NVARCHAR(150) NOT NULL, 
+    Phone NVARCHAR(9) NOT NULL UNIQUE, 
+    DefaultCurrencyID INT NOT NULL DEFAULT 1 FOREIGN KEY REFERENCES Currencies(CurrencyID), 
+    CreditLimit DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    OpeningBalanceYER DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    OpeningBalanceSAR DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1, 
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Customers_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Customers_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT UQ_Customer_Name UNIQUE (Name),
+    CONSTRAINT CK_CustomerName_Length CHECK (LEN(LTRIM(RTRIM(Name))) >= 3),
+    CONSTRAINT CK_CreditLimit_NonNegative CHECK (CreditLimit >= 0),  
+    CONSTRAINT CK_Phone_Length CHECK (LEN(Phone) = 9),
+    CONSTRAINT CK_Customers_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE NONCLUSTERED INDEX IX_Customers_Active ON Customers(Phone) WHERE IsActive = 1;
+GO
+
+CREATE TABLE Suppliers (
+    SupplierID INT PRIMARY KEY IDENTITY(1,1), 
+    Name NVARCHAR(150) NOT NULL, 
+    Phone NVARCHAR(9) NULL UNIQUE, 
+    DefaultCurrencyID INT NOT NULL DEFAULT 1 FOREIGN KEY REFERENCES Currencies(CurrencyID), 
+    OpeningBalanceYER DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    OpeningBalanceSAR DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    Notes NVARCHAR(MAX) NULL, 
+    IsActive BIT DEFAULT 1, 
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Supplier_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Supplier_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT UQ_Supplier_Name UNIQUE (Name),
+    CONSTRAINT CK_SupplierName_Length CHECK (LEN(LTRIM(RTRIM(Name))) >= 3),
+    CONSTRAINT CK_Supplier_Clean CHECK (Name NOT LIKE ' %' AND Name NOT LIKE '%  %'),
+    CONSTRAINT CK_SupplierPhone_Length CHECK (Phone IS NULL OR LEN(Phone) = 9),
+    CONSTRAINT CK_Suppliers_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE Roles (
+    RoleID INT PRIMARY KEY IDENTITY(1,1),
+    RoleName NVARCHAR(50) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Role_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Role_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_RoleName_Length CHECK (LEN(LTRIM(RTRIM(RoleName))) >= 3),
+    CONSTRAINT CK_RoleName_Clean CHECK (RoleName NOT LIKE ' %' AND RoleName NOT LIKE '%  %'),
+    CONSTRAINT CK_Roles_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE PermissionGroups (
+    GroupID INT PRIMARY KEY IDENTITY(1,1),
+    GroupName NVARCHAR(50) NOT NULL CONSTRAINT UQ_GroupName UNIQUE,
+    DisplayOrder INT NOT NULL DEFAULT 0,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PermissionGroup_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PermissionGroup_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CHK_DisplayOrder_Positive CHECK (DisplayOrder >= 0),
+    CONSTRAINT CK_GroupName_Clean CHECK (GroupName NOT LIKE ' %' AND GroupName NOT LIKE '%  %'),
+    CONSTRAINT CK_PermissionGroups_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE EventTypes (
+    EventTypeID INT PRIMARY KEY IDENTITY(1,1),
+    Code NVARCHAR(50) NOT NULL UNIQUE, 
+    Description NVARCHAR(100),
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_EventType_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_EventType_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_EventType_Code CHECK (Code NOT LIKE '% %' AND Code = UPPER(Code)),
+    CONSTRAINT CK_EventTypes_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO EventTypes (Code, Description, CreatedBy, UserModified)
+VALUES ('SHIFT_START', 'Drawer opened', 1, 1), ('SHIFT_END', 'Shift closed', 1, 1);
+GO
+
+CREATE TABLE InventoryReasons (
+    ReasonTypeID INT PRIMARY KEY IDENTITY(1,1),
+    Code NVARCHAR(50) NOT NULL UNIQUE, 
+    Description NVARCHAR(100),
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_InventoryReason_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_InventoryReason_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_InventoryReason_Code CHECK (Code NOT LIKE '% %' AND Code = UPPER(Code)),
+    CONSTRAINT CK_InventoryReasons_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO InventoryReasons (Code, Description, CreatedBy, UserModified)
+VALUES ('SALE', 'Standard Sale', 1, 1), ('RETURN', 'Customer Return', 1, 1), ('TRANSFER', 'Stock Transfer', 1, 1);
+GO
+
+CREATE TABLE OrderTypes (
+    OrderTypeID INT PRIMARY KEY IDENTITY(1,1),
+    TypeName NVARCHAR(50) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_OrderType_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_OrderType_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_OrderType_Length CHECK (LEN(LTRIM(RTRIM(TypeName))) >= 3),
+    CONSTRAINT CK_OrderType_Clean CHECK (TypeName NOT LIKE ' %' AND TypeName NOT LIKE '%  %'),
+    CONSTRAINT CK_OrderTypes_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO OrderTypes (TypeName, CreatedBy, UserModified) VALUES ('Retail Sale', 1, 1), ('Return', 1, 1);
+GO
+
+CREATE TABLE OrderStatuses (
+    OrderStatusID INT PRIMARY KEY IDENTITY(1,1),
+    StatusName NVARCHAR(50) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_OrderStatus_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_OrderStatus_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_OrderStatus_Length CHECK (LEN(LTRIM(RTRIM(StatusName))) >= 3),
+    CONSTRAINT CK_OrderStatus_Clean CHECK (StatusName NOT LIKE ' %' AND StatusName NOT LIKE '%  %'),
+    CONSTRAINT CK_OrderStatuses_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO OrderStatuses (StatusName, CreatedBy, UserModified) VALUES ('Completed', 1, 1), ('Pending', 1, 1);
+GO
+
+CREATE TABLE PaymentStatuses (
+    PaymentStatusID INT PRIMARY KEY IDENTITY(1,1),
+    StatusName NVARCHAR(50) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PaymentStatus_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PaymentStatus_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PaymentStatus_Length CHECK (LEN(LTRIM(RTRIM(StatusName))) >= 3),
+    CONSTRAINT CK_PaymentStatus_Clean CHECK (StatusName NOT LIKE ' %' AND StatusName NOT LIKE '%  %'),
+    CONSTRAINT CK_PaymentStatuses_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO PaymentStatuses (StatusName, CreatedBy, UserModified) VALUES ('Paid', 1, 1), ('Credit', 1, 1);
+GO
+
+CREATE TABLE PurchaseInvoiceTypes (
+    InvoiceTypeID INT PRIMARY KEY IDENTITY(1,1),
+    TypeName NVARCHAR(50) NOT NULL UNIQUE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_InvoiceType_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_InvoiceType_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_InvoiceType_Length CHECK (LEN(LTRIM(RTRIM(TypeName))) >= 3),
+    CONSTRAINT CK_InvoiceType_Clean CHECK (TypeName NOT LIKE ' %' AND TypeName NOT LIKE '%  %'),
+    CONSTRAINT CK_PurchaseInvoiceTypes_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO PurchaseInvoiceTypes (TypeName, CreatedBy, UserModified) VALUES ('Cash Purchase', 1, 1);
+GO
+
+-- ==========================================
+-- NEW: TaxClasses 
+-- ==========================================
+CREATE TABLE TaxClasses (
+    TaxClassID INT PRIMARY KEY IDENTITY(1,1),
+    ClassName NVARCHAR(50) NOT NULL UNIQUE,
+    CalculationType NVARCHAR(20) NOT NULL CHECK (CalculationType IN ('PERCENTAGE', 'FIXED', 'EXEMPT')),
+    DefaultRate DECIMAL(18,4) DEFAULT 0,
+    Description NVARCHAR(500) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_TaxClass_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_TaxClass_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_TaxClasses_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+INSERT INTO TaxClasses (ClassName, CalculationType, DefaultRate, CreatedBy, UserModified) 
+VALUES ('Standard', 'PERCENTAGE', 5, 1, 1), ('Exempt', 'EXEMPT', 0, 1, 1), ('Reduced', 'PERCENTAGE', 2, 1, 1);
+GO
+
+-- ==========================================
+-- STAGE 3: LEVEL 2 DEPENDENCIES 
+-- ==========================================
+CREATE TABLE TaxRateHistory (
+    TaxRateID INT PRIMARY KEY IDENTITY(1,1),
+    TaxClassID INT NOT NULL FOREIGN KEY REFERENCES TaxClasses(TaxClassID),
+    RatePercentage DECIMAL(5,2) NOT NULL,
+    EffectiveDate DATETIME2(3) NOT NULL,
+    EndDate DATETIME2(3) NULL,
+    IsCurrent BIT NOT NULL DEFAULT 1,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_TaxRate_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_TaxRate_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_RatePercentage_Range CHECK (RatePercentage >= 0 AND RatePercentage <= 100),
+    CONSTRAINT CK_TaxRateHistory_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE UNIQUE INDEX UIX_OneActiveRatePerClass ON TaxRateHistory(TaxClassID) WHERE IsCurrent = 1 AND IsActive = 1;
+GO
+
+CREATE TABLE Registers (
+    RegisterID INT PRIMARY KEY IDENTITY(1,1),
+    RegisterName NVARCHAR(50) NOT NULL UNIQUE,
+    LocationID INT NOT NULL DEFAULT 1 CONSTRAINT FK_Registers_Location REFERENCES Locations(LocationID),
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Register_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Register_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_RegisterName_Length CHECK (LEN(LTRIM(RTRIM(RegisterName))) >= 3),
+    CONSTRAINT CK_RegisterName_Clean CHECK (RegisterName NOT LIKE ' %' AND RegisterName NOT LIKE '%  %'),
+    CONSTRAINT CK_Registers_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+INSERT INTO Registers (RegisterName, LocationID, CreatedBy, UserModified) VALUES ('Main Register', 1, 1, 1);
+GO
+
+CREATE TABLE Permissions (
+    PermissionID INT PRIMARY KEY IDENTITY(1,1),
+    PermissionCode NVARCHAR(50) NOT NULL UNIQUE,
+    GroupID INT NOT NULL, 
+    Description NVARCHAR(150),
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Permission_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Permission_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT FK_Permissions_Groups FOREIGN KEY (GroupID) REFERENCES PermissionGroups(GroupID),
+    CONSTRAINT CHK_PermCode_Strict CHECK (PermissionCode = UPPER(PermissionCode) AND PermissionCode NOT LIKE '% %'),
+    CONSTRAINT CK_Permissions_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE UserRoles (
+    UserID INT NOT NULL REFERENCES Users(UserID) ON DELETE CASCADE,
+    RoleID INT NOT NULL REFERENCES Roles(RoleID) ON DELETE CASCADE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_UserRoles_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_UserRoles_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    PRIMARY KEY (UserID, RoleID),
+    CONSTRAINT CK_UserRoles_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE RolePermissions (
+    RoleID INT NOT NULL REFERENCES Roles(RoleID) ON DELETE CASCADE,
+    PermissionID INT NOT NULL REFERENCES Permissions(PermissionID) ON DELETE CASCADE,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_RolePermissions_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_RolePermissions_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    PRIMARY KEY (RoleID, PermissionID),
+    CONSTRAINT CK_RolePermissions_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE ExchangeRates (
+    RateID INT PRIMARY KEY IDENTITY(1,1),
+    CurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID),
+    UserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID),
+    RateToLocal DECIMAL(18,4) NOT NULL, 
+    EffectiveDate DATETIME2(3) DEFAULT SYSDATETIME(),
+    IsCurrent BIT DEFAULT 1,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_ExchangeRates_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_ExchangeRates_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CHK_PositiveRate CHECK (RateToLocal > 0),
+    CONSTRAINT CK_ExchangeRates_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE NONCLUSTERED INDEX IX_ExchangeRates_Current ON ExchangeRates(CurrencyID) INCLUDE (RateToLocal) WHERE IsCurrent = 1;
+GO
+CREATE UNIQUE INDEX UIX_OneCurrentRatePerCurrency ON ExchangeRates (CurrencyID) WHERE IsCurrent = 1;
+GO
+
+CREATE PROCEDURE AddNewExchangeRate
+    @CurrencyID INT,
+    @NewRate DECIMAL(18,4),
+    @UserID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRANSACTION;
+    BEGIN TRY
+        UPDATE ExchangeRates SET IsCurrent = 0 WHERE CurrencyID = @CurrencyID AND IsCurrent = 1;
+        INSERT INTO ExchangeRates (CurrencyID, RateToLocal, IsCurrent, UserID, CreatedBy, UserModified) 
+        VALUES (@CurrencyID, @NewRate, 1, @UserID, @UserID, @UserID);
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        ROLLBACK TRANSACTION;
+        THROW; 
+    END CATCH
+END;
+GO
+
+CREATE TABLE FinancialAccounts (
+    AccountID INT PRIMARY KEY IDENTITY(1,1), 
+    AccountName NVARCHAR(100) NOT NULL UNIQUE, 
+    AccountTypeID INT NOT NULL FOREIGN KEY REFERENCES AccountTypes(AccountTypeID), 
+    BaseCurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID), 
+    CurrentBalance DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_FinancialAccounts_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_FinancialAccounts_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_FinancialAccounts_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE Promotions (
+    PromoID INT PRIMARY KEY IDENTITY(1,1), 
+    PromoName NVARCHAR(150) NOT NULL UNIQUE, 
+    PromoTypeID INT NOT NULL FOREIGN KEY REFERENCES PromoTypes(PromoTypeID), 
+    TargetID INT NOT NULL FOREIGN KEY REFERENCES PromotionTargets(TargetID), 
+    StartDate DATETIME2(3) NOT NULL,
+    EndDate DATETIME2(3) NOT NULL, 
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Promotions_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Promotions_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CHK_PromoDates CHECK (StartDate < EndDate),
+    CONSTRAINT CK_PromoName_Length CHECK (LEN(LTRIM(RTRIM(PromoName))) >= 3),
+    CONSTRAINT CK_Promotions_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+-- ==========================================
+-- STAGE 4: Products, PromotionRules, etc.
+-- ==========================================
+CREATE TABLE Products (
+    ProductID INT PRIMARY KEY IDENTITY(1,1), 
+    Name NVARCHAR(200) NOT NULL, 
+    CategoryID INT FOREIGN KEY REFERENCES Categories(CategoryID), 
+    SupplierID INT FOREIGN KEY REFERENCES Suppliers(SupplierID), 
+    BaseCurrencyID INT NOT NULL DEFAULT 1 FOREIGN KEY REFERENCES Currencies(CurrencyID),
+    TaxClassID INT NOT NULL DEFAULT 1 FOREIGN KEY REFERENCES TaxClasses(TaxClassID),
+    MinStockLevel DECIMAL(18,3) NOT NULL DEFAULT 5, 
+    ImagePath NVARCHAR(MAX) NULL, 
+    IsReturnable BIT DEFAULT 1, 
+    IsQuickItem BIT NOT NULL DEFAULT 0, 
+    IsActive BIT DEFAULT 1, 
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Products_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Products_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_ProductName_Length CHECK (LEN(LTRIM(RTRIM(Name))) >= 3),
+    CONSTRAINT CK_Products_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE UNIQUE INDEX UQ_ProductName_Supplier_NotNull ON Products(Name, SupplierID) WHERE SupplierID IS NOT NULL;
+CREATE UNIQUE INDEX UQ_ProductName_Supplier_Null ON Products(Name) WHERE SupplierID IS NULL;
+CREATE NONCLUSTERED INDEX IX_Products_Active ON Products(CategoryID) WHERE IsActive = 1;
+GO
+
+CREATE TABLE PromotionRules (
+    RuleID INT PRIMARY KEY IDENTITY(1,1),
+    PromoID INT NOT NULL FOREIGN KEY REFERENCES Promotions(PromoID),
+    RuleType NVARCHAR(50) NOT NULL, 
+    ThresholdValue DECIMAL(18,2) NOT NULL DEFAULT 0,
+    RewardValue DECIMAL(18,2) NOT NULL DEFAULT 0,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PromotionRules_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PromotionRules_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_Threshold_NonNegative CHECK (ThresholdValue >= 0),
+    CONSTRAINT CK_Reward_NonNegative CHECK (RewardValue >= 0),
+    CONSTRAINT CK_Percentage_Range CHECK ((RuleType <> 'PERCENT_DISCOUNT') OR (RewardValue > 0 AND RewardValue <= 100)),
+    CONSTRAINT CK_RuleType_NoSpaces_Uppercase CHECK (RuleType = UPPER(RuleType) AND RuleType NOT LIKE '% %'),
+    CONSTRAINT CK_PromotionRules_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+-- ==========================================
+-- STAGE 5: ProductUnits, InventoryBalances, Periods
+-- ==========================================
+CREATE TABLE ProductUnits (
+    UnitID INT PRIMARY KEY IDENTITY(1,1), 
+    ProductID INT NOT NULL,
+    UnitName NVARCHAR(50) NOT NULL, 
+    Barcode NVARCHAR(50) NOT NULL,
+    PiecesPerUnit DECIMAL(18,3) NOT NULL, 
+    CurrencyID INT NOT NULL, 
+    SalePrice DECIMAL(18,4) NOT NULL DEFAULT 0,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_ProductUnits_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_ProductUnits_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT FK_Product_Units FOREIGN KEY (ProductID) REFERENCES Products(ProductID),
+    CONSTRAINT FK_Currency_Units FOREIGN KEY (CurrencyID) REFERENCES Currencies(CurrencyID),
+    CONSTRAINT CK_Pieces_Positive CHECK (PiecesPerUnit > 0),
+    CONSTRAINT CK_ProductUnits_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE UNIQUE INDEX UQ_ProductUnits_Barcode ON ProductUnits(Barcode) WHERE IsActive = 1;
+GO
+
+CREATE TABLE InventoryBalances (
+    LocationID INT NOT NULL REFERENCES Locations(LocationID),
+    ProductID INT NOT NULL REFERENCES Products(ProductID),
+    Quantity DECIMAL(18,3) NOT NULL DEFAULT 0,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_InventoryBalances_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_InventoryBalances_UserModified REFERENCES Users(UserID),
+    PRIMARY KEY (LocationID, ProductID),
+    CONSTRAINT CK_InventoryBalances_Quantity_NonNegative CHECK (Quantity >= 0)
+);
+GO
+CREATE NONCLUSTERED INDEX IX_InventoryBalances_ProductID ON InventoryBalances(ProductID) INCLUDE (Quantity);
+CREATE NONCLUSTERED INDEX IX_InventoryBalances_LocationID ON InventoryBalances(LocationID);
+GO
+
+CREATE TABLE Periods (
+    PeriodID INT PRIMARY KEY IDENTITY(1,1),
+    RegisterID INT NOT NULL CONSTRAINT FK_Periods_Register REFERENCES Registers(RegisterID), 
+    Name NVARCHAR(50) NOT NULL,
+    StartDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    ClosedAt DATETIME2(3) NULL,
+    OpenedByUserID INT NOT NULL REFERENCES Users(UserID),
+    ClosedByUserID INT NULL REFERENCES Users(UserID),
+    OpeningCashYER DECIMAL(18,2) NOT NULL DEFAULT 0,
+    OpeningCashSAR DECIMAL(18,2) NOT NULL DEFAULT 0,
+    ExpectedCashYER DECIMAL(18,2) NULL,
+    ActualCashYER DECIMAL(18,2) NULL,
+    DifferenceYER AS (COALESCE(ActualCashYER, 0) - COALESCE(ExpectedCashYER, 0)) PERSISTED,
+    ExpectedCashSAR DECIMAL(18,2) NULL,
+    ActualCashSAR DECIMAL(18,2) NULL,
+    DifferenceSAR AS (COALESCE(ActualCashSAR, 0) - COALESCE(ExpectedCashSAR, 0)) PERSISTED,
+    ClosingNotes NVARCHAR(MAX) NULL,
+    IsClosed BIT NOT NULL DEFAULT 0,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Periods_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Periods_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PeriodName_Clean CHECK (LEN(LTRIM(RTRIM(Name))) >= 3),
+    CONSTRAINT CK_Period_PositiveOpening CHECK (OpeningCashYER >= 0 AND OpeningCashSAR >= 0),
+    CONSTRAINT CK_Period_ClosedAfterOpen CHECK (ClosedAt IS NULL OR ClosedAt >= StartDate),
+    CONSTRAINT CK_Period_ClosedSync CHECK (IsClosed = 0 OR (IsClosed = 1 AND ClosedAt IS NOT NULL AND ClosedByUserID IS NOT NULL)),
+    CONSTRAINT CK_Periods_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE UNIQUE INDEX UIX_OneOpenPeriodPerRegister ON Periods(RegisterID) WHERE IsClosed = 0;
+GO
+
+CREATE TRIGGER TRG_PreventUpdateClosedPeriod
+ON Periods AFTER UPDATE
+AS
+BEGIN
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsClosed = 1)
+    BEGIN
+        RAISERROR('Closed periods cannot be modified.', 16, 1);
+        ROLLBACK TRANSACTION;
+    END
+END;
+GO
+
+CREATE TABLE PeriodEvents (
+    EventID INT PRIMARY KEY IDENTITY(1,1),
+    PeriodID INT NOT NULL REFERENCES Periods(PeriodID) ON DELETE CASCADE,
+    EventTypeID INT NOT NULL REFERENCES EventTypes(EventTypeID),
+    EventTime DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    Note NVARCHAR(200) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PeriodEvents_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PeriodEvents_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PeriodEvents_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE TransferOrders (
+    TransferID INT PRIMARY KEY IDENTITY(1,1),
+    FromLocationID INT NOT NULL FOREIGN KEY REFERENCES Locations(LocationID),
+    ToLocationID INT NOT NULL FOREIGN KEY REFERENCES Locations(LocationID),
+    UserID INT NOT NULL REFERENCES Users(UserID),
+    TransferDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_TransferOrders_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_TransferOrders_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CHK_DifferentLocations CHECK (FromLocationID <> ToLocationID),
+    CONSTRAINT CK_TransferOrders_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+
+
+CREATE TABLE ExpenseCategories (
+    ExpenseCategoryID INT PRIMARY KEY IDENTITY(1,1), 
+    Name NVARCHAR(100) NOT NULL, 
+    ParentCategoryID INT NULL, 
+    TaxClassID INT NULL FOREIGN KEY REFERENCES TaxClasses(TaxClassID),
+    IsTaxDeductible BIT DEFAULT 1, 
+    Description NVARCHAR(500) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_ExpenseCategory_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_ExpenseCategory_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT FK_ExpenseCategory_Parent FOREIGN KEY (ParentCategoryID) REFERENCES ExpenseCategories(ExpenseCategoryID),
+    CONSTRAINT CHK_NotOwnParent CHECK (ParentCategoryID <> ExpenseCategoryID),
+    CONSTRAINT CK_ExpenseCategoryName_Clean CHECK (LEN(LTRIM(RTRIM(Name))) >= 3),
+    CONSTRAINT CK_ExpenseCategories_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE UNIQUE INDEX UQ_ExpenseCategoryName_Root ON ExpenseCategories(Name) WHERE ParentCategoryID IS NULL;
+CREATE UNIQUE INDEX UQ_ExpenseCategoryName_Child ON ExpenseCategories(Name, ParentCategoryID) WHERE ParentCategoryID IS NOT NULL;
+GO
+
+CREATE TABLE Orders (
+    OrderID INT PRIMARY KEY IDENTITY(1,1), 
+    ReceiptNumber NVARCHAR(50) NOT NULL UNIQUE, 
+    OriginalOrderID INT NULL FOREIGN KEY REFERENCES Orders(OrderID), 
+    CustomerID INT NULL FOREIGN KEY REFERENCES Customers(CustomerID), 
+    UserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID), 
+    PeriodID INT NOT NULL FOREIGN KEY REFERENCES Periods(PeriodID), 
+    OrderTypeID INT NOT NULL FOREIGN KEY REFERENCES OrderTypes(OrderTypeID), 
+    OrderStatusID INT NOT NULL FOREIGN KEY REFERENCES OrderStatuses(OrderStatusID), 
+    PaymentStatusID INT NOT NULL FOREIGN KEY REFERENCES PaymentStatuses(PaymentStatusID),
+    OrderDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(), 
+    ExchangeRateUsed DECIMAL(18,4) NOT NULL, 
+    DebtCurrencyID INT NOT NULL DEFAULT 1 FOREIGN KEY REFERENCES Currencies(CurrencyID), 
+    DiscountAmount DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    TaxAmount DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    TotalAmountYER DECIMAL(18,2) NOT NULL,
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_Orders_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_Orders_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_TotalAmount_Positive CHECK (TotalAmountYER >= 0),
+    CONSTRAINT CK_ExchangeRate_Positive CHECK (ExchangeRateUsed > 0),
+    CONSTRAINT CK_Orders_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE INDEX IX_Orders_PeriodID ON Orders(PeriodID);
+CREATE INDEX IX_Orders_CustomerID_OrderDate ON Orders(CustomerID, OrderDate) WHERE CustomerID IS NOT NULL;
+GO
+
+CREATE TABLE OrderDetails (
+    OrderDetailID INT PRIMARY KEY IDENTITY(1,1), 
+    OrderID INT NOT NULL FOREIGN KEY REFERENCES Orders(OrderID), 
+    OriginalOrderDetailID INT NULL FOREIGN KEY REFERENCES OrderDetails(OrderDetailID), 
+    UnitID INT NOT NULL FOREIGN KEY REFERENCES ProductUnits(UnitID),
+    Quantity DECIMAL(18,3) NOT NULL, 
+    DamagedQuantity DECIMAL(18,3) NOT NULL DEFAULT 0, 
+    UnitPrice DECIMAL(18,4) NOT NULL,
+    CurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID),
+    ExchangeRate DECIMAL(18,4) NOT NULL DEFAULT 1,
+    IsFreeItem BIT NOT NULL DEFAULT 0, 
+    PromoID INT NULL FOREIGN KEY REFERENCES Promotions(PromoID), 
+    DiscountAmount DECIMAL(18,4) NOT NULL DEFAULT 0, 
+    TaxClassID INT NOT NULL FOREIGN KEY REFERENCES TaxClasses(TaxClassID),
+    TaxTypeSnapshot NVARCHAR(20) NOT NULL CHECK (TaxTypeSnapshot IN ('PERCENTAGE', 'FIXED', 'EXEMPT')),
+    TaxValueSnapshot DECIMAL(18,4) NOT NULL, 
+    TaxAmountYER AS (CAST(
+        CASE 
+            WHEN TaxTypeSnapshot = 'PERCENTAGE' THEN (((Quantity * UnitPrice) - DiscountAmount) * ExchangeRate * (TaxValueSnapshot / 100.0))
+            WHEN TaxTypeSnapshot = 'FIXED' THEN (TaxValueSnapshot * ExchangeRate)
+            ELSE 0 
+        END AS DECIMAL(18,2)
+    )) PERSISTED,
+    SubTotalBaseYER AS (CAST(
+        (((Quantity * UnitPrice) - DiscountAmount) * ExchangeRate) + 
+        CASE 
+            WHEN TaxTypeSnapshot = 'PERCENTAGE' THEN (((Quantity * UnitPrice) - DiscountAmount) * ExchangeRate * (TaxValueSnapshot / 100.0))
+            WHEN TaxTypeSnapshot = 'FIXED' THEN (TaxValueSnapshot * ExchangeRate)
+            ELSE 0 
+        END AS DECIMAL(18,2)
+    )) PERSISTED,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_OrderDetails_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_OrderDetails_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_Quantity_Positive CHECK (Quantity > 0),
+    CONSTRAINT CK_DamagedQuantity_NonNegative CHECK (DamagedQuantity >= 0),
+    CONSTRAINT CK_UnitPrice_NonNegative CHECK (UnitPrice >= 0),
+    CONSTRAINT CK_Discount_Valid CHECK (DiscountAmount >= 0 AND DiscountAmount <= (Quantity * UnitPrice)),
+    CONSTRAINT CK_TaxValue_NonNegative CHECK (TaxValueSnapshot >= 0),
+    CONSTRAINT CK_OrderDetails_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE INDEX IX_OrderDetails_OrderID ON OrderDetails(OrderID);
+CREATE INDEX IX_OrderDetails_UnitID ON OrderDetails(UnitID);
+GO
+
+CREATE TABLE OrderReturns (
+    ReturnID INT PRIMARY KEY IDENTITY(1,1),
+    OrderID INT NOT NULL FOREIGN KEY REFERENCES Orders(OrderID),
+    ReturnedByUserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID),
+    PeriodID INT NOT NULL FOREIGN KEY REFERENCES Periods(PeriodID),
+    ReturnDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    TotalRefundAmount DECIMAL(18,2) NOT NULL,
+    RefundStatusID INT NOT NULL FOREIGN KEY REFERENCES PaymentStatuses(PaymentStatusID), 
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_OrderReturns_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_OrderReturns_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_OrderReturns_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE INDEX IX_OrderReturns_OrderID ON OrderReturns(OrderID);
+GO
+
+CREATE TABLE OrderReturnItems (
+    ReturnItemID INT PRIMARY KEY IDENTITY(1,1),
+    ReturnID INT NOT NULL FOREIGN KEY REFERENCES OrderReturns(ReturnID) ON DELETE CASCADE,
+    OrderDetailID INT NOT NULL FOREIGN KEY REFERENCES OrderDetails(OrderDetailID),
+    ReasonTypeID INT NOT NULL FOREIGN KEY REFERENCES InventoryReasons(ReasonTypeID),
+    QuantityReturned DECIMAL(18,3) NOT NULL,
+    ReturnPrice DECIMAL(18,2) NOT NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_OrderReturnItems_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_OrderReturnItems_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_QtyReturned_Positive CHECK (QuantityReturned > 0),
+    CONSTRAINT CK_ReturnPrice_Positive CHECK (ReturnPrice >= 0),
+    CONSTRAINT CK_OrderReturnItems_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+
+CREATE TABLE PurchaseInvoices (
+    InvoiceID INT PRIMARY KEY IDENTITY(1,1), 
+    InvoiceTypeID INT NOT NULL FOREIGN KEY REFERENCES PurchaseInvoiceTypes(InvoiceTypeID), 
+    PaymentStatusID INT NOT NULL FOREIGN KEY REFERENCES PaymentStatuses(PaymentStatusID),
+    SupplierID INT NOT NULL FOREIGN KEY REFERENCES Suppliers(SupplierID),
+    UserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID), 
+    PeriodID INT NOT NULL FOREIGN KEY REFERENCES Periods(PeriodID), 
+    CurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID), 
+    SupplierInvoiceNo NVARCHAR(50) NULL, 
+    OriginalInvoiceID INT NULL FOREIGN KEY REFERENCES PurchaseInvoices(InvoiceID), 
+    InvoiceDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(), 
+    ExchangeRate DECIMAL(18,4) NOT NULL DEFAULT 1, 
+    DiscountAmount DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    TaxAmount DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    TotalAmount DECIMAL(18,2) NOT NULL DEFAULT 0, 
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PurchaseInvoices_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PurchaseInvoices_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PI_TotalAmount_Positive CHECK (TotalAmount >= 0),
+    CONSTRAINT CK_PI_ExchangeRate_Positive CHECK (ExchangeRate > 0),
+    CONSTRAINT CK_PurchaseInvoices_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE INDEX IX_PurchaseInvoices_Date ON PurchaseInvoices(InvoiceDate DESC);
+CREATE UNIQUE INDEX UQ_PurchaseInvoice_SupplierNo ON PurchaseInvoices(SupplierID, SupplierInvoiceNo) WHERE SupplierInvoiceNo IS NOT NULL;
+GO
+
+CREATE TABLE PurchaseInvoiceDetails (
+    DetailID INT PRIMARY KEY IDENTITY(1,1), 
+    InvoiceID INT NOT NULL FOREIGN KEY REFERENCES PurchaseInvoices(InvoiceID), 
+    UnitID INT NOT NULL FOREIGN KEY REFERENCES ProductUnits(UnitID),
+    Quantity DECIMAL(18,3) NOT NULL, 
+    BonusQuantity DECIMAL(18,3) NOT NULL DEFAULT 0, 
+    UnitPrice DECIMAL(18,4) NOT NULL,
+    CurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID),
+    ExchangeRate DECIMAL(18,4) NOT NULL DEFAULT 1,
+    DiscountAmount DECIMAL(18,4) NOT NULL DEFAULT 0, 
+    ExpiryDate DATE NULL,
+    TaxClassID INT NOT NULL FOREIGN KEY REFERENCES TaxClasses(TaxClassID),
+    TaxTypeSnapshot NVARCHAR(20) NOT NULL CHECK (TaxTypeSnapshot IN ('PERCENTAGE', 'FIXED', 'EXEMPT')),
+    TaxValueSnapshot DECIMAL(18,4) NOT NULL,
+    TaxAmountYER AS (CAST(
+        CASE 
+            WHEN TaxTypeSnapshot = 'PERCENTAGE' THEN (((Quantity * UnitPrice) - DiscountAmount) * ExchangeRate * (TaxValueSnapshot / 100.0))
+            WHEN TaxTypeSnapshot = 'FIXED' THEN (TaxValueSnapshot * ExchangeRate)
+            ELSE 0 
+        END AS DECIMAL(18,2)
+    )) PERSISTED,
+    SubTotalBaseYER AS (CAST(
+        (((Quantity * UnitPrice) - DiscountAmount) * ExchangeRate) + 
+        CASE 
+            WHEN TaxTypeSnapshot = 'PERCENTAGE' THEN (((Quantity * UnitPrice) - DiscountAmount) * ExchangeRate * (TaxValueSnapshot / 100.0))
+            WHEN TaxTypeSnapshot = 'FIXED' THEN (TaxValueSnapshot * ExchangeRate)
+            ELSE 0 
+        END AS DECIMAL(18,2)
+    )) PERSISTED,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PurchaseInvDetails_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PurchaseInvDetails_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PID_Quantity_Positive CHECK (Quantity > 0),
+    CONSTRAINT CK_PID_BonusQuantity_NonNegative CHECK (BonusQuantity >= 0),
+    CONSTRAINT CK_PID_UnitPrice_NonNegative CHECK (UnitPrice >= 0),
+    CONSTRAINT CK_PID_TaxValue_NonNegative CHECK (TaxValueSnapshot >= 0),
+    CONSTRAINT CK_PurchaseInvoiceDetails_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE INDEX IX_PurchaseInvoiceDetails_InvoiceID ON PurchaseInvoiceDetails(InvoiceID);
+GO
+
+CREATE TABLE PurchaseReturns (
+    PurchaseReturnID INT PRIMARY KEY IDENTITY(1,1),
+    PurchaseInvoiceID INT NOT NULL FOREIGN KEY REFERENCES PurchaseInvoices(InvoiceID),
+    SupplierID INT NOT NULL FOREIGN KEY REFERENCES Suppliers(SupplierID),
+    UserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID),
+    PeriodID INT NOT NULL FOREIGN KEY REFERENCES Periods(PeriodID),
+    CurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID),
+    ExchangeRate DECIMAL(18,4) NOT NULL DEFAULT 1,
+    TaxAmount DECIMAL(18,2) NOT NULL DEFAULT 0,
+    ReturnDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    TotalCreditAmount DECIMAL(18,2) NOT NULL,
+    CreditStatusID INT NOT NULL FOREIGN KEY REFERENCES PaymentStatuses(PaymentStatusID),
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PurchaseReturns_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PurchaseReturns_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PositiveCredit CHECK (TotalCreditAmount >= 0),
+    CONSTRAINT CK_PurchaseReturns_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+
+CREATE TABLE PurchaseReturnItems (
+    PurchaseReturnItemID INT PRIMARY KEY IDENTITY(1,1),
+    PurchaseReturnID INT NOT NULL FOREIGN KEY REFERENCES PurchaseReturns(PurchaseReturnID) ON DELETE CASCADE,
+    DetailID INT NOT NULL FOREIGN KEY REFERENCES PurchaseInvoiceDetails(DetailID),
+    ReasonTypeID INT NOT NULL FOREIGN KEY REFERENCES InventoryReasons(ReasonTypeID),
+    QuantityReturned DECIMAL(18,3) NOT NULL,
+    ReturnPrice DECIMAL(18,2) NOT NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PurchaseReturnItems_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PurchaseReturnItems_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PositivePurchaseReturnQty CHECK (QuantityReturned > 0),
+    CONSTRAINT CK_PurchaseReturnItems_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+
+CREATE TABLE ProductPriceHistory (
+    HistoryID INT PRIMARY KEY IDENTITY(1,1), 
+    UnitID INT NOT NULL FOREIGN KEY REFERENCES ProductUnits(UnitID),
+    EffectivePrice DECIMAL(18,4) NOT NULL,
+    EffectiveCost DECIMAL(18,4) NOT NULL,
+    TaxClassID INT NOT NULL FOREIGN KEY REFERENCES TaxClasses(TaxClassID),
+    TaxSnapshot DECIMAL(5,2) NOT NULL,
+    RateSnapshot DECIMAL(18,4) NOT NULL,
+    CurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID),
+    IsCurrent BIT DEFAULT 1,
+    IsActive BIT DEFAULT 1,
+    ChangeDate DATETIME2(3) DEFAULT SYSDATETIME(), 
+    UserID INT NULL FOREIGN KEY REFERENCES Users(UserID),
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PriceHistory_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PriceHistory_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PriceHistory_Positive CHECK (EffectivePrice >= 0 AND EffectiveCost >= 0),
+    CONSTRAINT CK_ProductPriceHistory_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE UNIQUE INDEX UQ_PriceHistory_Current ON ProductPriceHistory(UnitID) WHERE IsCurrent = 1;
+GO
+
+CREATE TABLE TransferDetails (
+    TransferDetailID INT PRIMARY KEY IDENTITY(1,1),
+    TransferID INT NOT NULL FOREIGN KEY REFERENCES TransferOrders(TransferID) ON DELETE CASCADE,
+    UnitID INT NOT NULL REFERENCES ProductUnits(UnitID),
+    Quantity DECIMAL(18,3) NOT NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_TransferDetails_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_TransferDetails_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_TransferQty_Positive CHECK (Quantity > 0),
+    CONSTRAINT CK_TransferDetails_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+
+CREATE TABLE PaymentBatches (
+    PaymentBatchID INT PRIMARY KEY IDENTITY(1,1),
+    PeriodID INT NOT NULL FOREIGN KEY REFERENCES Periods(PeriodID),
+    UserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID),
+    CustomerID INT NULL FOREIGN KEY REFERENCES Customers(CustomerID),
+    BatchDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PaymentBatch_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PaymentBatch_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_PaymentBatches_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE INDEX IX_PaymentBatches_CustomerID ON PaymentBatches(CustomerID) WHERE CustomerID IS NOT NULL;
+CREATE INDEX IX_PaymentBatches_Date ON PaymentBatches(BatchDate DESC);
+GO
+
+CREATE TABLE CashTransactions (
+    TransactionID INT PRIMARY KEY IDENTITY(1,1),
+    PeriodID INT NOT NULL FOREIGN KEY REFERENCES Periods(PeriodID),
+    UserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID),
+    TransactionDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    Notes NVARCHAR(MAX) NULL,
+    PaymentBatchID INT NULL FOREIGN KEY REFERENCES PaymentBatches(PaymentBatchID),
+    CurrencyID INT NOT NULL FOREIGN KEY REFERENCES Currencies(CurrencyID),
+    MethodID INT NOT NULL FOREIGN KEY REFERENCES PaymentMethods(MethodID),
+    AccountID INT NOT NULL FOREIGN KEY REFERENCES FinancialAccounts(AccountID), 
+    OriginalAmount DECIMAL(18,2) NOT NULL DEFAULT 0,
+    ExchangeRateUsed DECIMAL(18,4) NOT NULL DEFAULT 1,
+    AmountYER AS (OriginalAmount * ExchangeRateUsed) PERSISTED, 
+    TransactionType NVARCHAR(50) NOT NULL,
+    CashFlowDirection NVARCHAR(20) NOT NULL, 
+    IsIncome BIT NOT NULL,
+    SupplierID INT NULL FOREIGN KEY REFERENCES Suppliers(SupplierID),
+    CustomerID INT NULL FOREIGN KEY REFERENCES Customers(CustomerID),
+    ExpenseCategoryID INT NULL FOREIGN KEY REFERENCES ExpenseCategories(ExpenseCategoryID),
+    OrderID INT NULL FOREIGN KEY REFERENCES Orders(OrderID),
+    PurchaseInvoiceID INT NULL FOREIGN KEY REFERENCES PurchaseInvoices(InvoiceID),
+    OrderReturnID INT NULL FOREIGN KEY REFERENCES OrderReturns(ReturnID),
+    PurchaseReturnID INT NULL FOREIGN KEY REFERENCES PurchaseReturns(PurchaseReturnID),
+    TransferID INT NULL FOREIGN KEY REFERENCES TransferOrders(TransferID),
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_CashTrans_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_CashTrans_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_OnlyOneOrZeroSource CHECK (
+        (CASE WHEN SupplierID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN CustomerID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN ExpenseCategoryID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN OrderID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN PurchaseInvoiceID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN OrderReturnID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN PurchaseReturnID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN TransferID IS NOT NULL THEN 1 ELSE 0 END) <= 1
+    ),
+    CONSTRAINT CK_TransactionType_Domain CHECK (
+        TransactionType IN ('SALE', 'PURCHASE', 'EXPENSE', 'PAYMENT', 'RECEIPT', 'TRANSFER', 'ADJUSTMENT', 'CAPITAL', 'REFUND', 'CHANGE')
+    ),
+    CONSTRAINT CK_CashFlowDirection_Domain CHECK (
+        CashFlowDirection IN ('IN', 'OUT', 'TRANSFER')
+    ),
+    CONSTRAINT CHK_PositiveAmount CHECK (OriginalAmount > 0),
+    CONSTRAINT CHK_ValidExchangeRate CHECK (ExchangeRateUsed > 0),
+    CONSTRAINT CHK_ExpenseLogic CHECK ((ExpenseCategoryID IS NOT NULL AND IsIncome = 0) OR (ExpenseCategoryID IS NULL)),
+    CONSTRAINT CK_CashTransactions_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE INDEX IX_CashTransactions_AccountID_Date ON CashTransactions(AccountID, TransactionDate DESC);
+CREATE INDEX IX_CashTransactions_PeriodID ON CashTransactions(PeriodID);
+CREATE INDEX IX_CashTransactions_Date ON CashTransactions(TransactionDate DESC);
+CREATE INDEX IX_CashTransactions_PaymentBatchID ON CashTransactions(PaymentBatchID) WHERE PaymentBatchID IS NOT NULL;
+CREATE INDEX IX_CashTransactions_OrderID ON CashTransactions(OrderID) WHERE OrderID IS NOT NULL;
+CREATE INDEX IX_CashTransactions_PurchaseInvoiceID ON CashTransactions(PurchaseInvoiceID) WHERE PurchaseInvoiceID IS NOT NULL;
+CREATE INDEX IX_CashTransactions_OrderReturnID ON CashTransactions(OrderReturnID) WHERE OrderReturnID IS NOT NULL;
+CREATE INDEX IX_CashTransactions_PurchaseReturnID ON CashTransactions(PurchaseReturnID) WHERE PurchaseReturnID IS NOT NULL;
+CREATE INDEX IX_CashTransactions_TransferID ON CashTransactions(TransferID) WHERE TransferID IS NOT NULL;
+GO
+
+CREATE TABLE PaymentAllocations (
+    AllocationID INT PRIMARY KEY IDENTITY(1,1),
+    TransactionID INT NOT NULL FOREIGN KEY REFERENCES CashTransactions(TransactionID),
+    PaymentBatchID INT NOT NULL FOREIGN KEY REFERENCES PaymentBatches(PaymentBatchID),
+    OrderID INT NULL FOREIGN KEY REFERENCES Orders(OrderID),
+    PurchaseInvoiceID INT NULL FOREIGN KEY REFERENCES PurchaseInvoices(InvoiceID),
+    AllocatedAmount DECIMAL(18,2) NOT NULL,
+    AllocationDate DATETIME2(3) DEFAULT SYSDATETIME(),
+    Notes NVARCHAR(MAX) NULL,
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_PaymentAlloc_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_PaymentAlloc_UserModified REFERENCES Users(UserID),
+    CONSTRAINT CK_AllocationAmount_Positive CHECK (AllocatedAmount > 0),
+    CONSTRAINT CK_Allocation_Source CHECK (
+        (CASE WHEN OrderID IS NOT NULL THEN 1 ELSE 0 END + 
+         CASE WHEN PurchaseInvoiceID IS NOT NULL THEN 1 ELSE 0 END) = 1
+    ),
+    CONSTRAINT CK_PaymentAllocations_Deactivation CHECK (
+        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
+    )
+);
+GO
+CREATE INDEX IX_PaymentAllocations_TransactionID ON PaymentAllocations(TransactionID);
+CREATE INDEX IX_PaymentAllocations_PaymentBatchID ON PaymentAllocations(PaymentBatchID);
+CREATE INDEX IX_PaymentAllocations_OrderID ON PaymentAllocations(OrderID) WHERE OrderID IS NOT NULL;
+CREATE INDEX IX_PaymentAllocations_PurchaseInvoiceID ON PaymentAllocations(PurchaseInvoiceID) WHERE PurchaseInvoiceID IS NOT NULL;
+GO
+
+-- ==========================================
+-- Inventory Logs
+-- ==========================================
+CREATE TABLE InventoryLogs (
+    LogID INT PRIMARY KEY IDENTITY(1,1),
+    UnitID INT NOT NULL FOREIGN KEY REFERENCES ProductUnits(UnitID),
+    UserID INT NOT NULL FOREIGN KEY REFERENCES Users(UserID),
+    OrderID INT NULL FOREIGN KEY REFERENCES Orders(OrderID),
+    ReturnID INT NULL FOREIGN KEY REFERENCES OrderReturns(ReturnID), 
+    PurchaseInvoiceID INT NULL FOREIGN KEY REFERENCES PurchaseInvoices(InvoiceID),
+    PurchaseReturnID INT NULL FOREIGN KEY REFERENCES PurchaseReturns(PurchaseReturnID), 
+    TransferID INT NULL FOREIGN KEY REFERENCES TransferOrders(TransferID), 
+    LocationID INT NOT NULL DEFAULT 1 CONSTRAINT FK_InventoryLogs_Location REFERENCES Locations(LocationID),
+    FinancialTransactionID INT NULL FOREIGN KEY REFERENCES CashTransactions(TransactionID),
+    ChangeQuantity DECIMAL(18,3) NOT NULL,
+    BalanceAfterChange DECIMAL(18,3) NOT NULL,
+    ReasonTypeID INT NOT NULL FOREIGN KEY REFERENCES InventoryReasons(ReasonTypeID),
+    LogDate DATETIME2(3) NOT NULL DEFAULT SYSDATETIME(),
+    IsActive BIT DEFAULT 1,
+    CreatedAt DATETIME2(3) DEFAULT SYSDATETIME(),
+    CreatedBy INT NOT NULL CONSTRAINT FK_InventoryLogs_CreatedBy REFERENCES Users(UserID),
+    LastModified DATETIME2(3) DEFAULT SYSDATETIME(),
+    UserModified INT NOT NULL CONSTRAINT FK_InventoryLogs_UserModified REFERENCES Users(UserID),
+    DeactivatedByUserID INT NULL REFERENCES Users(UserID),
+    DeactivatedDate DATETIME2(3) NULL,
+    CONSTRAINT CK_InventoryLog_NoZeroChange CHECK (ChangeQuantity <> 0),
+    CONSTRAINT CK_Source_Identity CHECK (
+        (CASE WHEN OrderID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN ReturnID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN PurchaseInvoiceID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN PurchaseReturnID IS NOT NULL THEN 1 ELSE 0 END +
+         CASE WHEN TransferID IS NOT NULL THEN 1 ELSE 0 END) <= 1
+    ),
+    CONSTRAINT CK_InventoryLogs_Deactivation CHECK (IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL))
+);
+GO
+CREATE INDEX IX_InventoryLogs_UnitID_Date ON InventoryLogs(UnitID, LogDate DESC);
+CREATE INDEX IX_InventoryLogs_UnitID ON InventoryLogs(UnitID);
+GO
+
+-- ==========================================
+-- TRIGGERS
+-- ==========================================
+CREATE TRIGGER TRG_PreventUpdateDeleteInventoryLog
+ON InventoryLogs INSTEAD OF UPDATE, DELETE
+AS
+BEGIN
+    RAISERROR('Inventory logs cannot be modified or deleted.', 16, 1);
+END;
+GO
+
+CREATE TRIGGER TRG_ValidateOrderReturnItems
+ON OrderReturnItems AFTER INSERT, UPDATE
+AS
+BEGIN
+    IF EXISTS (
+        SELECT 1 
+        FROM (
+            SELECT i.OrderDetailID, SUM(ori.QuantityReturned) AS TotalReturned
+            FROM OrderReturnItems ori
+            INNER JOIN inserted i ON ori.OrderDetailID = i.OrderDetailID
+            GROUP BY i.OrderDetailID
+        ) TotalReturns
+        JOIN OrderDetails od ON TotalReturns.OrderDetailID = od.OrderDetailID
+        WHERE TotalReturns.TotalReturned > od.Quantity
+    )
+    BEGIN
+        RAISERROR ('Cumulative returned quantity exceeds original order quantity.', 16, 1);
+        ROLLBACK TRANSACTION;
+    END
+
+    IF EXISTS (SELECT 1 FROM inserted i JOIN OrderDetails od ON i.OrderDetailID = od.OrderDetailID WHERE i.ReturnPrice > od.UnitPrice)
+    BEGIN
+        RAISERROR ('Return price exceeds original order unit price.', 16, 1);
+        ROLLBACK TRANSACTION;
+    END
+END;
+GO
+
+CREATE TRIGGER TRG_ValidatePurchaseReturnItems
+ON PurchaseReturnItems AFTER INSERT, UPDATE
+AS
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM (
+            SELECT i.DetailID, SUM(pri.QuantityReturned) AS TotalReturned
+            FROM PurchaseReturnItems pri
+            INNER JOIN inserted i ON pri.DetailID = i.DetailID
+            GROUP BY i.DetailID
+        ) Returns
+        JOIN PurchaseInvoiceDetails pid ON Returns.DetailID = pid.DetailID
+        WHERE Returns.TotalReturned > pid.Quantity
+    )
+    BEGIN
+        RAISERROR('Cumulative return quantity exceeds original invoice quantity.', 16, 1);
+        ROLLBACK TRANSACTION;
+    END
+END;
+GO
+
+CREATE TRIGGER TRG_UpdateInventoryBalance
+ON InventoryLogs AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    
+    UPDATE ib
+    SET Quantity = ib.Quantity + (i.ChangeQuantity * pu.PiecesPerUnit)
+    FROM InventoryBalances ib
+    INNER JOIN ProductUnits pu ON ib.ProductID = pu.ProductID
+    INNER JOIN inserted i ON i.UnitID = pu.UnitID AND i.LocationID = ib.LocationID;
+
+    INSERT INTO InventoryBalances (LocationID, ProductID, Quantity, CreatedBy, UserModified)
+    SELECT i.LocationID, p.ProductID, SUM(i.ChangeQuantity * pu.PiecesPerUnit), 1, 1
+    FROM inserted i
+    INNER JOIN ProductUnits pu ON i.UnitID = pu.UnitID
+    INNER JOIN Products p ON pu.ProductID = p.ProductID
+    WHERE NOT EXISTS (
+        SELECT 1 FROM InventoryBalances ib 
+        WHERE ib.LocationID = i.LocationID AND ib.ProductID = p.ProductID
+    )
+    GROUP BY i.LocationID, p.ProductID;
+END;
+GO
+
+-- ==========================================
+-- SAFE VIEWS
+-- ==========================================
+CREATE VIEW View_CurrentSARRate AS
+SELECT TOP 1 RateToLocal FROM ExchangeRates 
+WHERE CurrencyID = (SELECT CurrencyID FROM Currencies WHERE CurrencyCode = 'SAR') 
+  AND IsCurrent = 1 
+ORDER BY EffectiveDate DESC, RateID DESC;
+GO
+
+CREATE VIEW View_InventoryValuation AS
+SELECT 
+    p.ProductID,
+    p.Name AS ProductName, 
+    SUM(ib.Quantity) AS TotalBaseQuantity,
+    pu.UnitName,
+    pu.SalePrice AS BaseSalePrice,
+    pu.CurrencyID,
+    CAST(SUM(ib.Quantity * pu.SalePrice) AS DECIMAL(18,2)) AS TotalValue
+FROM Products p
+JOIN InventoryBalances ib ON p.ProductID = ib.ProductID
+JOIN ProductUnits pu ON p.ProductID = pu.ProductID AND pu.PiecesPerUnit = 1 AND pu.IsActive = 1
+WHERE p.IsActive = 1
+GROUP BY p.ProductID, p.Name, pu.UnitName, pu.SalePrice, pu.CurrencyID;
+GO

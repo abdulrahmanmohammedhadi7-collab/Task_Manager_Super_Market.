@@ -9,15 +9,11 @@ namespace Application.DTOs
         public string? Phone { get; set; }
         public string? Notes { get; set; }
         public bool IsActive { get; set; }
-
-        public decimal CurrentBalanceYER { get; set; }
-        public decimal CurrentBalanceSAR { get; set; }
-
-        public decimal OpeningBalanceYER { get; set; }
-        public decimal OpeningBalanceSAR { get; set; }
-
-        public DateTime? CreatedAt { get; set; }
+        public string DefaultCurrencyName { get; set; } = string.Empty;
+        public int DefaultCurrencyId { get; set; }
+        public SupplierBalanceDto[] Balances { get; set; } = []; 
         public int CreatedBy { get; set; }
+        public DateTime CreatedAt { get; set; }
 
         public DateTime? LastModified { get; set; }
         public int UserModified { get; set; }

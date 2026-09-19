@@ -11,6 +11,11 @@ namespace Application.Features.FinancialAccounts.Commands.CreateAccount
         {
             CascadeMode = CascadeMode.StopOnFirstFailure;
 
+            RuleFor(x => x.AccountTypeId)
+               .GreaterThan(0).WithMessage("يجب اختيار نوع حساب صالح.");
+
+            RuleFor(x => x.BaseCurrencyId)
+                .GreaterThan(0).WithMessage("يجب اختيار نوع عمله صالح.");
 
             RuleFor(x => x.AccountName)
                 .NotEmpty().WithMessage("اسم الحساب مطلوب.")

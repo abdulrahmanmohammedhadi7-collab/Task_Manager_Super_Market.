@@ -26,6 +26,10 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
                 .WithName("Name")
                 .WithMessage("اسم المورد مسجل مسبقاً.");
 
+            RuleFor(x => x.DefaultCurrencyId)
+                .GreaterThan(0).WithMessage("رقم العمله يجب ان يكون رقم صحيحا اكبر من الصفر");
+
+
 
             RuleFor(x => x.Phone)
               .Must(IsValidPhoneNumber)

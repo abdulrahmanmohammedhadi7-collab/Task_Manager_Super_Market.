@@ -12,31 +12,26 @@ namespace Application.Features.Customers.Commands.CreateCustomers
         private readonly ICustomerRepository _repo;
         private readonly ICurrentUserService _user; 
 
+
         public CreateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
-        { _repo = repo; _user = user; }
+        {
+            _repo = repo; _user = user;
+        }
 
         public async Task<Result<int>> Handle(CreateCustomerCommand request, CancellationToken cancellationToken)
         {
-            var adminId = _user.UserId;
-
+        
             var customer = new Customer
             {
                 Name = request.Name.Trim(),
                 Phone = request.Phone.Trim(),
-                CreditLimitYer = request.CreditLimitYER,
-                CreditLimitSar = request.CreditLimitSAR,
-
-
-                OpeningBalanceYer = 0,
-                OpeningBalanceSar = 0,
-                CurrentBalanceYer = 0,
-                CurrentBalanceSar = 0,
-
+                DefaultCurrencyId = 1,
+                CreditLimit = request.CreditLimit,
                 IsActive = true,
                 CreatedAt = DateTime.UtcNow,
-                CreatedBy = adminId,
+                CreatedBy = _user.UserId,
                 LastModified = DateTime.UtcNow,
-                UserModified = adminId
+                UserModified = _user.UserId
             };
 
             await _repo.AddAsync(customer);

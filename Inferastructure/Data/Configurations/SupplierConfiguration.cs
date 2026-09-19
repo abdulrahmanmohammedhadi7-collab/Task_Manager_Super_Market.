@@ -20,12 +20,7 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-                builder.Property(e => e.CurrentBalanceSar)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("CurrentBalanceSAR");
-                builder.Property(e => e.CurrentBalanceYer)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("CurrentBalanceYER");
+
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
@@ -33,12 +28,6 @@ namespace Inferastructure.Data.Configurations
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.Name).HasMaxLength(150);
-                builder.Property(e => e.OpeningBalanceSar)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("OpeningBalanceSAR");
-                builder.Property(e => e.OpeningBalanceYer)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("OpeningBalanceYER");
                 builder.Property(e => e.Phone).HasMaxLength(9);
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.SupplierCreatedByNavigations)
@@ -54,7 +43,11 @@ namespace Inferastructure.Data.Configurations
                     .HasForeignKey(d => d.UserModified)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_Supplier_UserModified");
-           
+
+            builder.HasOne(s => s.DefaultCurrency)
+                   .WithMany()
+                   .HasForeignKey(s => s.DefaultCurrencyId)
+                   .OnDelete(DeleteBehavior.Restrict);
 
         }
     }

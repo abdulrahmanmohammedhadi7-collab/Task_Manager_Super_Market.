@@ -6,5 +6,6 @@
         public int ExpiresInMinutes { get; set; }
         public string Username { get; set; } = string.Empty;
         public List<string> Permissions { get; set; } = new List<string>();
+        public string[] Roles { get; set; } = [];
     }
 }

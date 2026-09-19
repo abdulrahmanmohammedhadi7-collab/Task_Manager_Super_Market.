@@ -46,7 +46,7 @@ namespace Application.Features.Products.Queries.GetProductById
 
 
                    Units = p.ProductUnits
-                         .Where(u => u.IsActive == true) 
+                         .Where(u => u.IsActive == true)
                          .Select(u => new ProductUnitSummaryDto
                          {
                              UnitId = u.UnitId,
@@ -55,7 +55,7 @@ namespace Application.Features.Products.Queries.GetProductById
                              PiecesPerUnit = u.PiecesPerUnit,
                              CurrencySymbol = u.Currency.Symbol,
                              SalePrice = u.SalePrice
-                         }).ToList()
+                         }).ToArray()
                });
 
             if (productDetails == null)

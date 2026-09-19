@@ -12,7 +12,7 @@ namespace Application.Features.Users.Commands.ResetPassword
 
             RuleFor(x => x.NewPassword)
                 .NotEmpty().WithMessage("كلمة المرور الجديدة مطلوبة.")
-                .MinimumLength(6).WithMessage("يجب أن تتكون كلمة المرور الجديدة من 6 خانات على الأقل.");
+                .Must(P => P.Trim().Length >= 6).WithMessage("يجب أن تتكون كلمة المرور الجديدة من 6 خانات على الأقل.");
         }
     }
 }

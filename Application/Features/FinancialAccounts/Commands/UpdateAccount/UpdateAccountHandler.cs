@@ -40,8 +40,6 @@ namespace Application.Features.FinancialAccounts.Commands.UpdateAccount
             {
                 return Result<bool>.Failure("لا يمكن تغيير نوع الحساب أو عملته لأن رصيده لا يساوي صفراً. قم بتصفية الرصيد أولاً.", 400);
             }
-
-            // لا نرهق הדاتابيز אلا إذا أرسل المستخدم قيمة جديدة!
    
             if (isChangingType)
             {

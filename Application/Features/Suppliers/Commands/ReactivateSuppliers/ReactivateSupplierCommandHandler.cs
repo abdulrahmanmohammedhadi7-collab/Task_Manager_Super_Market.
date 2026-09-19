@@ -9,20 +9,22 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
 
     public class ReactivateSupplierCommandHandler : IRequestHandler<ReactivateSupplierCommand, Result<bool>>
     {
-        private readonly ISupplierRepository _repository;
+        private readonly ISupplierRepository _supplierrepository;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IGenericRepository<Currency> _currencyRepo;
 
         public ReactivateSupplierCommandHandler(
-            ISupplierRepository repository,
+            ISupplierRepository repository, IGenericRepository<Currency> currencyrepo,
             ICurrentUserService currentUserService)
         {
-            _repository = repository;
+            _supplierrepository = repository;
             _currentUserService = currentUserService;
+            _currencyRepo = currencyrepo;
         }
 
         public async Task<Result<bool>> Handle(ReactivateSupplierCommand request, CancellationToken cancellationToken)
         {
-            var supplier = await _repository.GetByIdAsync(request.SupplierId);
+            var supplier = await _supplierrepository.GetByIdAsync(request.SupplierId);
 
             if (supplier == null)
                 return Result<bool>.Failure("لا يمكن تفعيل المورد لانه غير موجود", 404);
@@ -30,6 +32,8 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
             if (supplier.IsActive)
                 return Result<bool>.SuccessWithNote(true, true, "المورد مفعل مسبقا");
 
+            if (!await _currencyRepo.AnyAsync(u => u.CurrencyId == supplier.DefaultCurrencyId && u.IsActive == true))
+                return Result<bool>.Failure("لا يمكن تفعيل المورد لأن العملة الافتراضية المرتبطة به معطلة.");
 
             supplier.IsActive = true;
             supplier.LastModified = DateTime.UtcNow;
@@ -38,8 +42,7 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
             supplier.DeactivatedByUserId = null;
             supplier.DeactivatedDate = null;
 
-            await _repository.SaveChangesAsync();
-
+            await _supplierrepository.SaveChangesAsync();
 
 
             return Result<bool>.Success(true);

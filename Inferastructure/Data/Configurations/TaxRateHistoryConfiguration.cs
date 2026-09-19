@@ -34,8 +34,12 @@ namespace Inferastructure.Data.Configurations
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.RatePercentage).HasColumnType("decimal(5, 2)");
                 builder.Property(e => e.TaxClassId).HasColumnName("TaxClassID");
+                builder.Property(x => x.EndDate).IsRequired(false);
+                builder.Property(x => x.IsCurrent).IsRequired().HasDefaultValue(true);
 
-                builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TaxRateHistoryCreatedByNavigations)
+            builder.HasIndex(x => x.TaxClassId).HasDatabaseName("UIX_OneActiveRatePerClass").IsUnique().HasFilter("[IsCurrent] = 1 AND [IsActive] = 1");
+
+            builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TaxRateHistoryCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_TaxRate_CreatedBy");

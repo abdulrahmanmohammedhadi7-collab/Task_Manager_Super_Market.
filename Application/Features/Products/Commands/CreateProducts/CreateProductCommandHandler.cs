@@ -44,7 +44,6 @@ namespace Application.Features.Products.Commands.CreateProducts
                 Name = request.Name.Trim(),
                 CategoryId = request.CategoryId,
                 SupplierId = request.SupplierId,
-                BaseCurrencyId = 1,
                 TaxClassId = request.TaxClassId,
                 MinStockLevel = request.MinStockLevel,
                 ImagePath = string.IsNullOrWhiteSpace(request.ImagePath) ? null : request.ImagePath.Trim(), 

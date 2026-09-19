@@ -20,6 +20,7 @@ namespace Application.Features.Suppliers.Queries.GetAllSuppliers
             return await _repository.GetAllAsync(s => new SupplierListItemDto
             {
                 SupplierId = s.SupplierId,
+                DefaultCurrencyId = s.DefaultCurrencyId,
                 Name = s.Name,
                 Phone = s.Phone,
                 IsActive = s.IsActive

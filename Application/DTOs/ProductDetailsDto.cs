@@ -26,7 +26,6 @@ namespace Application.DTOs
         public DateTime? DeactivatedDate { get; set; }
         public string? DeactivatedByUsername { get; set; }
 
-        public List<ProductUnitSummaryDto> Units { get; set; } = new List<ProductUnitSummaryDto>();
-
+        public ProductUnitSummaryDto[] Units { get; set; } = [];
     }
 }

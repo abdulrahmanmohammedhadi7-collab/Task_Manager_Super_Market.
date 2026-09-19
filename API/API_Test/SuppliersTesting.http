@@ -1,4 +1,4 @@
-@HostAddress = http://localhost:5270
+﻿@HostAddress = http://localhost:5270
 
 ### ==========================================
 ###?? ????? ??????
@@ -20,13 +20,14 @@ Content-Type: application/json
 
 
 ### ==========================================
-### ?? ???????? ???????? (Suppliers)
+### (Suppliers)
 ### ==========================================
 
 @TestSupplierId = 8
+@TestCurrencyId = 1
 
 ### ==========================================
-###1????? ???? ???? 
+### 1️⃣ إنشاء مورد جديد مع العملة الافتراضية)
 ### ==========================================
 
 POST {{HostAddress}}/api/suppliers
@@ -34,9 +35,10 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "name": "???? ???? ????????",
-  "phone":"775064782",
-  "notes": ""
+   "name": "شركة נادك للألبان",
+  "phone": "771234567",
+  "notes": "مورد جديد",
+  "defaultCurrencyId": {{TestCurrencyId}}
 }
 
 ### ==========================================
@@ -64,14 +66,8 @@ Content-Type: application/json
   "name": "???? ???? ????????",
   "phone": "98679903",
   "notes": ""
+  "defaultCurrencyId": {{TestCurrencyId}}
 }
-
-### ==========================================
-###  5?? ??? ????? ????????
-### ==========================================
-
-GET {{HostAddress}}/api/suppliers/balances
-Authorization: Bearer {{token}}
 
 ### ==========================================
 ### 6?? ????? ?????? (Deactivate)

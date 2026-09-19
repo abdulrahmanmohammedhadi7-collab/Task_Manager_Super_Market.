@@ -23,6 +23,8 @@ namespace Application.Features.TaxClass.TaxRateHistory.Queries.GetTaxRateHistory
                     ClassName = r.TaxClass.ClassName,
                     RatePercentage = r.RatePercentage,
                     EffectiveDate = r.EffectiveDate,
+                    EndDate = r.EndDate, 
+                    IsCurrent = r.IsCurrent,
                     IsActive = r.IsActive
                 }, predicate: r => r.TaxClassId == request.TaxClassId
                  ,  orderBy: q => q.OrderByDescending(r => r.EffectiveDate));

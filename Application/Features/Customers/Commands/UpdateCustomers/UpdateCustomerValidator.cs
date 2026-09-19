@@ -46,11 +46,9 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
              .WithName("Phone")
              .WithMessage("رقم الهاتف مسجل لعميل آخر.");
 
-            RuleFor(x => x.CreditLimitYER)
+            RuleFor(x => x.CreditLimit)
                 .GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني بالريال اليمني لا يمكن أن يكون سالباً.");
 
-            RuleFor(x => x.CreditLimitSAR)
-                .GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني بالريال السعودي لا يمكن أن يكون سالباً.");
 
          
         }

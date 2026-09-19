@@ -23,9 +23,6 @@ namespace Inferastructure.Data.Configurations
                     .HasFilter("([SupplierID] IS NULL)");
 
                 builder.Property(e => e.ProductId).HasColumnName("ProductID");
-                builder.Property(e => e.BaseCurrencyId)
-                    .HasDefaultValue(1)
-                    .HasColumnName("BaseCurrencyID");
                 builder.Property(e => e.CategoryId).IsRequired().HasColumnName("CategoryID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
@@ -45,11 +42,6 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.TaxClassId)
                     .HasDefaultValue(1)
                     .HasColumnName("TaxClassID");
-
-                builder.HasOne(d => d.BaseCurrency).WithMany(p => p.Products)
-                    .HasForeignKey(d => d.BaseCurrencyId)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
-                    .HasConstraintName("FK__Products__BaseCu__220B0B18");
 
                 builder.HasOne(d => d.Category).WithMany(p => p.Products)
                     .HasForeignKey(d => d.CategoryId)

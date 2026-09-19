@@ -1,5 +1,6 @@
 ﻿using Application.Common.Models;
 using Application.Interfaces;
+using Domain.Entities;
 using MediatR;
 
 
@@ -11,7 +12,10 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
         private readonly ICurrentUserService _user;
 
         public UpdateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
-        { _repo = repo; _user = user; }
+        { 
+            _repo = repo;
+            _user = user; 
+        }
 
         public async Task<Result<bool>> Handle(UpdateCustomerCommand request, CancellationToken cancellationToken)
         {
@@ -26,9 +30,7 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
 
             customer.Name = request.Name.Trim();
             customer.Phone = request.Phone.Trim();
-            customer.CreditLimitYer = request.CreditLimitYER;
-            customer.CreditLimitSar = request.CreditLimitSAR;
-
+            customer.CreditLimit = request.CreditLimit;
             customer.LastModified = DateTime.UtcNow;
             customer.UserModified = _user.UserId;
 

@@ -9,6 +9,12 @@ public partial class TaxClass
 
     public string ClassName { get; set; } = null!;
 
+    public string CalculationType { get; set; } = null!;
+
+    public decimal DefaultRate { get; set; }
+
+    public string? Description { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }

@@ -13,8 +13,6 @@ public partial class Product
 
     public int? SupplierId { get; set; }
 
-    public int BaseCurrencyId { get; set; }
-
     public int TaxClassId { get; set; }
 
     public decimal MinStockLevel { get; set; }
@@ -38,8 +36,6 @@ public partial class Product
     public int? DeactivatedByUserId { get; set; }
 
     public DateTime? DeactivatedDate { get; set; }
-
-    public virtual Currency BaseCurrency { get; set; } = null!;
 
     public virtual Category? Category { get; set; }
 

@@ -11,17 +11,9 @@ public partial class Customer
 
     public string Phone { get; set; } = null!;
 
-    public decimal OpeningBalanceYer { get; set; }
+    public int DefaultCurrencyId { get; set; }
 
-    public decimal OpeningBalanceSar { get; set; }
-
-    public decimal CreditLimitYer { get; set; }
-
-    public decimal CreditLimitSar { get; set; }
-
-    public decimal CurrentBalanceYer { get; set; }
-
-    public decimal CurrentBalanceSar { get; set; }
+    public decimal CreditLimit { get; set; }
 
     public bool IsActive { get; set; }
 
@@ -36,6 +28,8 @@ public partial class Customer
     public int? DeactivatedByUserId { get; set; }
 
     public DateTime? DeactivatedDate { get; set; }
+
+    public virtual Currency DefaultCurrency { get; set; } = null!;
 
     public virtual ICollection<CashTransaction> CashTransactions { get; set; } = new List<CashTransaction>();
 

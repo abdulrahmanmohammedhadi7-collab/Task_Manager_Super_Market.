@@ -1,13 +1,13 @@
 ﻿using Application.DTOs;
 using Domain.Entities;
-using Domain.Entities_Views;
 
 
 namespace Application.Interfaces
 {
     public interface ICustomerRepository : IGenericRepository<Customer>
     {
-        Task<IReadOnlyList<CustomerBalanceDto>> GetAllCustomerBalancesAsync();
-        Task<ViewCustomerCreditStatus?> GetCustomerCreditStatusAsync(int customerId);
+        Task<CustomerDetailsDto?> GetCustomerDetailsWithBalanceAsync(int customerId);
+        // (دالة حساب הרصيد الصافي للتعطيل ما زالت موجودة كما هي)
+        Task<bool> HasAnyOutstandingBalanceAsync(int customerId);
     }
 }

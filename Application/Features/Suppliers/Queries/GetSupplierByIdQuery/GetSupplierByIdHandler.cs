@@ -8,42 +8,21 @@ namespace Application.Features.Suppliers.Queries.GetSupplierByIdQuery
 {
     public class GetSupplierByIdHandler : IRequestHandler<GetSupplierByIdQuery, Result<SupplierDetailsDto>>
     {
-        private readonly ISupplierRepository _repo;
+        private readonly ISupplierRepository _SupplierRepo;
 
         public GetSupplierByIdHandler(ISupplierRepository repo)
         {
-            _repo = repo;
+            _SupplierRepo = repo;
         }
 
         public async Task<Result<SupplierDetailsDto>> Handle(GetSupplierByIdQuery request, CancellationToken cancellationToken)
         {
-            var supplier = await _repo.GetAsync(
+            var supplierDetails = await _SupplierRepo.GetSupplierDetailsAsync(request.SupplierId);
 
-             predicate: s => s.SupplierId == request.SupplierId,
-             selector: u => new SupplierDetailsDto
-             {
-                 SupplierId = u.SupplierId,
-                 Name = u.Name,
-                 Phone = u.Phone,
-                 Notes = u.Notes,
-                 IsActive = u.IsActive,
-                 CurrentBalanceYER = u.CurrentBalanceYer,
-                 CurrentBalanceSAR = u.CurrentBalanceSar,
-                 OpeningBalanceYER = u.OpeningBalanceYer,
-                 OpeningBalanceSAR = u.OpeningBalanceSar,
-                 CreatedAt = u.CreatedAt,
-                 CreatedBy = u.CreatedBy,
-                 LastModified = u.LastModified,
-                 UserModified = u.UserModified,
-                 DeactivatedByUserId = u.DeactivatedByUserId,
-                 DeactivatedDate = u.DeactivatedDate,
+            if (supplierDetails == null)
+                return Result<SupplierDetailsDto>.Failure("المورد غير موجود.", 404);
 
-             });
-
-            if (supplier == null)
-                return Result<SupplierDetailsDto>.Failure("لا يمكن جلب بيانات المورد لانه غير موجود",404);
-
-            return Result<SupplierDetailsDto>.Success(supplier);
+            return Result<SupplierDetailsDto>.Success(supplierDetails);
         }
     }
 }
