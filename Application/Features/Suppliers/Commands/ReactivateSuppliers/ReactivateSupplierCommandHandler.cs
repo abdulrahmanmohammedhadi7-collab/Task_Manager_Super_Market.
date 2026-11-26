@@ -1,5 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
@@ -12,14 +13,17 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
         private readonly ISupplierRepository _supplierrepository;
         private readonly ICurrentUserService _currentUserService;
         private readonly IGenericRepository<Currency> _currencyRepo;
+        private readonly IDateTimeProvider _dateTime;
+
 
         public ReactivateSupplierCommandHandler(
             ISupplierRepository repository, IGenericRepository<Currency> currencyrepo,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService,IDateTimeProvider dateTime)
         {
             _supplierrepository = repository;
             _currentUserService = currentUserService;
             _currencyRepo = currencyrepo;
+            _dateTime = dateTime;
         }
 
         public async Task<Result<bool>> Handle(ReactivateSupplierCommand request, CancellationToken cancellationToken)
@@ -36,7 +40,7 @@ namespace Application.Features.Suppliers.Commands.ReactivateSuppliers
                 return Result<bool>.Failure("لا يمكن تفعيل المورد لأن العملة الافتراضية المرتبطة به معطلة.");
 
             supplier.IsActive = true;
-            supplier.LastModified = DateTime.UtcNow;
+            supplier.LastModified = _dateTime.Now;
             supplier.UserModified = _currentUserService.UserId;
 
             supplier.DeactivatedByUserId = null;

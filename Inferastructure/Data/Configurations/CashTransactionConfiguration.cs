@@ -9,14 +9,26 @@ namespace Inferastructure.Data.Configurations
     {
         public void Configure(EntityTypeBuilder<CashTransaction> builder)
         {
+            builder.ToTable("CashTransactions");
             builder.HasKey(e => e.TransactionId).HasName("PK__CashTran__55433A4B6A59699C");
 
             builder.HasIndex(e => new { e.AccountId, e.TransactionDate }, "IX_CashTransactions_AccountID_Date");
 
             builder.HasIndex(e => e.PeriodId, "IX_CashTransactions_PeriodID");
+            builder.HasIndex(e => e.PaymentBatchId).HasDatabaseName("IX_CashTransactions_PaymentBatchID").HasFilter("[PaymentBatchID] IS NOT NULL");
+            builder.HasIndex(e => e.OrderId).HasDatabaseName("IX_CashTransactions_OrderID").HasFilter("[OrderID] IS NOT NULL");
+            builder.HasIndex(e => e.PurchaseInvoiceId).HasDatabaseName("IX_CashTransactions_PurchaseInvoiceID").HasFilter("[PurchaseInvoiceID] IS NOT NULL");
+
+
 
             builder.Property(e => e.TransactionId).HasColumnName("TransactionID");
+            builder.Property(e => e.TransactionType).HasMaxLength(50).IsRequired();
+            builder.Property(e => e.CashFlowDirection).HasMaxLength(20).IsRequired();
+            builder.Property(e => e.ReferenceNumber).HasMaxLength(100).IsRequired(false);
             builder.Property(e => e.AccountId).HasColumnName("AccountID");
+            builder.Property(e => e.TransferGroupId)
+                .HasColumnType("uniqueidentifier")
+                .IsRequired(false);
             builder.Property(e => e.AmountYer)
                 .HasComputedColumnSql("([OriginalAmount]*[ExchangeRateUsed])", true)
                 .HasColumnType("decimal(37, 6)")
@@ -45,18 +57,20 @@ namespace Inferastructure.Data.Configurations
                 .HasPrecision(3)
                 .HasDefaultValueSql("(sysdatetime())");
             builder.Property(e => e.TransactionType).HasMaxLength(50);
-            builder.Property(e => e.TransferReference).HasMaxLength(100);
-            builder.Property(e => e.UserId).HasColumnName("UserID");
+            builder.Property(e => e.IsActive).HasDefaultValue(true);
+
+
+
+
 
             builder.HasOne(d => d.Account).WithMany(p => p.CashTransactions)
                 .HasForeignKey(d => d.AccountId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__CashTrans__Accou__1AF3F935");
 
-            builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.CashTransactionCreatedByNavigations)
-                .HasForeignKey(d => d.CreatedBy)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_CashTransactions_CreatedBy");
+            builder.HasOne(e => e.PaymentBatch).WithMany(b => b.CashTransactions).HasForeignKey(e => e.PaymentBatchId).OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedBy).OnDelete(DeleteBehavior.Restrict);
 
             builder.HasOne(d => d.Currency).WithMany(p => p.CashTransactions)
                 .HasForeignKey(d => d.CurrencyId)
@@ -75,10 +89,7 @@ namespace Inferastructure.Data.Configurations
                 .HasForeignKey(d => d.ExpenseCategoryId)
                 .HasConstraintName("FK__CashTrans__Expen__1DD065E0");
 
-            builder.HasOne(d => d.Method).WithMany(p => p.CashTransactions)
-                .HasForeignKey(d => d.MethodId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__CashTrans__Metho__19FFD4FC");
+            builder.HasOne(e => e.PaymentMethod).WithMany().HasForeignKey(e => e.MethodId).OnDelete(DeleteBehavior.Restrict);
 
             builder.HasOne(d => d.Order).WithMany(p => p.CashTransactions)
                 .HasForeignKey(d => d.OrderId)
@@ -93,15 +104,7 @@ namespace Inferastructure.Data.Configurations
                 .HasForeignKey(d => d.SupplierId)
                 .HasConstraintName("FK__CashTrans__Suppl__1BE81D6E");
 
-            builder.HasOne(d => d.User).WithMany(p => p.CashTransactionUsers)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK__CashTrans__UserI__18178C8A");
-
-            builder.HasOne(d => d.UserModifiedNavigation).WithMany(p => p.CashTransactionUserModifiedNavigations)
-                .HasForeignKey(d => d.UserModified)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_CashTransactions_UserModified");
+            builder.HasOne(e => e.UserModifiedByUser).WithMany().HasForeignKey(e => e.UserModified).OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

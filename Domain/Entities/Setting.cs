@@ -13,7 +13,13 @@ public partial class Setting
 
     public string? Description { get; set; }
 
-    public bool? IsActive { get; set; }
+    public string DataType { get; set; } = null!;
+
+    public string SettingGroup { get; set; } = null!;
+
+    public bool IsSystem { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

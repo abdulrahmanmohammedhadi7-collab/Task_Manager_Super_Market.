@@ -12,10 +12,26 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasKey(e => e.TransferDetailId).HasName("PK__Transfer__F9BF690F933C8BA9");
 
-                builder.Property(e => e.TransferDetailId).HasColumnName("TransferDetailID");
+
+                builder.HasIndex(e => e.TransferId, "IX_TransferDetails_TransferID");
+                builder.HasIndex(e => e.UnitId, "IX_TransferDetails_UnitID");
+                builder.HasIndex(e => new { e.TransferId, e.UnitId }, "UQ_TransferDetails_Transfer_Unit")
+                .IsUnique()
+                .HasFilter("([IsActive]=(1))");
+
+            builder.Property(e => e.TransferDetailId).HasColumnName("TransferDetailID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
+
+                builder.Property(e => e.PiecesPerUnitSnapshot)
+                      .HasColumnType("decimal(18, 3)")
+                      .HasDefaultValue(1m);
+
+                builder.Property(e => e.UnitCostSnapshot)
+                   .HasColumnType("decimal(18, 4)")
+                   .HasDefaultValue(0m);
+
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.IsActive).HasDefaultValue(true);
@@ -37,6 +53,7 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasOne(d => d.Transfer).WithMany(p => p.TransferDetails)
                     .HasForeignKey(d => d.TransferId)
+                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK__TransferD__Trans__6E2152BE");
 
                 builder.HasOne(d => d.Unit).WithMany(p => p.TransferDetails)

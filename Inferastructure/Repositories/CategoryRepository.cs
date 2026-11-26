@@ -1,5 +1,5 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
+﻿using Application.DTOs.Categories;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using Inferastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -30,23 +30,22 @@ public class CategoryRepository : GenericRepository<Category>, ICategoryReposito
 
     public async Task<List<Category>> GetCategoriesByIdsAsync(List<int> ids, bool trackChanges = false)
     {
-        return await _dbSet
-            .Where(c => ids.Contains(c.CategoryId))
-            .ToListAsync();
+        var query = _dbSet.AsQueryable();
+        if (!trackChanges) query = query.AsNoTracking();
+        return await query.Where(c => ids.Contains(c.CategoryId)).ToListAsync();
     }
-    
+
     public async Task<IReadOnlyList<CategorySummaryDto>> GetLeafCategoriesAsync()
     {
         return await _dbSet
           .AsNoTracking()
           .Where(c => c.IsActive == true && !c.InverseParentCategory.Any(child => child.IsActive == true))
-          .Select(c => new CategorySummaryDto
-          {
-              CategoryId = c.CategoryId,
-              Name = c.Name,
-              ParentCategoryId = c.ParentCategoryId
-          })
-          .ToListAsync();
+          .Select(c => new CategorySummaryDto(
+               c.CategoryId,
+               c.Name,
+               c.ParentCategoryId))
+              .OrderBy(c => c.Name)
+              .ToListAsync();
     }
 
     public async Task<IReadOnlyList<CategoryTreeDto>> GetCategoryTreeAsync()
@@ -67,13 +66,12 @@ public class CategoryRepository : GenericRepository<Category>, ICategoryReposito
         // 🌟 2. بناء השجرة في الذاكرة (RAM) בسرعة الضوء (بدون Navigation Properties)
 
         // أ) نحول القائمة المسطحة إلى DTOs
-        var allDtos = flatList.Select(c => new CategoryTreeDto
-        {
-            CategoryId = c.CategoryId,
-            Name = c.Name,
-            IsActive = c.IsActive,
-            SubCategories = new List<CategoryTreeDto>()
-        }).ToList();
+        var allDtos = flatList.Select(c => new CategoryTreeDto(
+                   c.CategoryId,
+                   c.Name,
+                   c.IsActive,
+                    new List<CategoryTreeDto>()
+                   )).ToList();
 
         // ب) نصنع قاموساً لسرعة البحث (O(1) Time Complexity)
         var lookup = allDtos.ToDictionary(x => x.CategoryId);

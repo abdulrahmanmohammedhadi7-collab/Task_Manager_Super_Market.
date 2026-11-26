@@ -1,4 +1,4 @@
-﻿using Application.Interfaces;
+﻿using Application.Interfaces.Persistence;
 using FluentValidation;
 
 
@@ -35,11 +35,13 @@ namespace Application.Features.Customers.Commands.CreateCustomers
                .When(x => !string.IsNullOrWhiteSpace(x.Phone));
 
 
+            RuleFor(x => x.CreditLimit)
+                .GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني لا يمكن ان يكون سالبا");
+
             RuleFor(x => x.Phone)
                 .MustAsync(async (phone, ct) => string.IsNullOrEmpty(phone) || !await _repo.AnyAsync(c => c.Phone == phone.Trim()))
                 .WithMessage("رقم الهاتف مسجل لعميل آخر.");
 
-            RuleFor(x => x.CreditLimit).GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني لا يمكن أن يكون سالباً.");
 
         }
 
@@ -82,34 +84,6 @@ namespace Application.Features.Customers.Commands.CreateCustomers
             return false;
         }
 
-        /*CREATE TABLE Customers (
-    CustomerID INT PRIMARY KEY IDENTITY(1,1), 
-    Name NVARCHAR(150) NOT NULL, 
-    Phone NVARCHAR(9) NOT NULL UNIQUE, 
-
-    -- القيود والشروط (Constraints):
-    
-    -- 1. منع تكرار اسم العميل
-    CONSTRAINT UQ_Customer_Name UNIQUE (Name),
-    
-    -- 2. تنظيف وتحديد طول اسم العميل (3 حروف على الأقل وبدون مسافات خاطئة)
-    CONSTRAINT CK_CustomerName_Length CHECK (LEN(LTRIM(RTRIM(Name))) >= 3),
-    CONSTRAINT CK_Customer_Clean CHECK (Name NOT LIKE ' %' AND Name NOT LIKE '%  %'),
-    
-    -- 3. الحد الائتماني يجب ألا يكون بالسالب
-    CONSTRAINT CK_CreditLimit_NonNegative CHECK (CreditLimitYER >= 0 AND CreditLimitSAR >= 0),
-    
-   -- 4. التأكد من أن الهاتف يحتوي على أرقام وعلامة + فقط
-      CONSTRAINT [CK_CustomerPhone_Format] CHECK  ((NOT [Phone] like '%[^0-9+]%' AND NOT [Phone] like '%+%+%' AND (NOT [Phone] like '%+%' OR left([Phone],(1))='+') AND len(replace([Phone],'+',''))>=(8) AND len(replace([Phone],'+',''))<=(15)))
-    
-    -- 5. (الشرط العبقري): يمنع تعطيل العميل إذا كان حسابه غير مصفر
-    CONSTRAINT CK_Customer_ActiveDebt CHECK (IsActive = 1 OR (CurrentBalanceYER = 0 AND CurrentBalanceSAR = 0)),
-    
-    -- 6. شرط التعطيل الآمن (تسجيل من قام بالتعطيل)
-    CONSTRAINT CK_Customers_Deactivation CHECK (
-        IsActive = 1 OR (IsActive = 0 AND DeactivatedByUserID IS NOT NULL AND DeactivatedDate IS NOT NULL)
-    )
-);
-*/
+     
     }
 }

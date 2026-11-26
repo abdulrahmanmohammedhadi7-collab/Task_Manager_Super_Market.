@@ -1,5 +1,6 @@
 ﻿using Application.DTOs;
-using Application.Interfaces.Repositories;
+using Application.Interfaces.Models;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using Inferastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -26,20 +27,28 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
             .AnyAsync(c =>
                 c.CategoryId == categoryId &&
                 c.IsActive == true &&
-                !c.InverseParentCategory.Any()); // 🌟 Navigation Property حلت المشكلة بدون استعلامين
+                !c.InverseParentCategory.Any(child => child.IsActive)); // 🌟 Navigation Property حلت المشكلة بدون استعلامين
     }
-    public async Task<(IReadOnlyList<ProductDetailsDto> Items, int TotalCount)> LoadAndSearchProductsAsync(
-       string? searchTerm, int? categoryId, int? supplierId, bool? isActive, int pageNumber, int pageSize)
+    public async Task<PagedResult<ProductDetailsDto>> LoadAndSearchProductsAsync(
+       string? searchTerm,
+       int? categoryId,
+       int? supplierId,
+       bool? isActive,
+       int pageNumber,
+       int pageSize)
     {
         var query = _dbSet.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
-            query = query.Where(p => p.Name.Contains(searchTerm));
+        {
+            string term = searchTerm.Trim();
+            query = query.Where(p => p.Name.Contains(term));
+        }
 
-        if (categoryId.HasValue)
+        if (categoryId.HasValue && categoryId.Value > 0)
             query = query.Where(p => p.CategoryId == categoryId.Value);
 
-        if (supplierId.HasValue)
+        if (supplierId.HasValue && supplierId.Value > 0)
             query = query.Where(p => p.SupplierId == supplierId.Value);
 
         if (isActive.HasValue)
@@ -47,61 +56,86 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
 
         int totalCount = await query.CountAsync();
 
+        // التحقق من أرقام الصفحات
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        int maxPage = totalCount == 0
+            ? 1
+            : (int)Math.Ceiling((double)totalCount / pageSize);
+
+        if (pageNumber > maxPage)
+            pageNumber = maxPage;
+
         var items = await query
             .OrderBy(p => p.Name)
+            .ThenBy(p => p.ProductId)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
-            .Select(p => new ProductDetailsDto
-            {
-                ProductId = p.ProductId,
-                Name = p.Name,
-                CategoryName = p.Category!.Name,
-                SupplierName = p.Supplier != null ? p.Supplier.Name : null,
-                TaxClassId = p.TaxClassId,
-                TaxClassName = p.TaxClass!.ClassName,
-                MinStockLevel = p.MinStockLevel,
-                ImagePath = p.ImagePath,
-                IsReturnable = p.IsReturnable,
-                IsQuickItem = p.IsQuickItem,
-                IsActive = p.IsActive,
-                CreatedAt = p.CreatedAt,
-                CreatedByUsername = p.CreatedByNavigation.Username,
-                LastModified = p.LastModified,
-                ModifiedByUsername = p.UserModifiedNavigation.Username,
-                DeactivatedDate = p.DeactivatedDate,
-                DeactivatedByUsername = p.DeactivatedByUser != null ? p.DeactivatedByUser.Username : null,
-                Units = p.ProductUnits
-                         .Where(u => u.IsActive == true)
-                         .Select(u => new ProductUnitSummaryDto
-                         {
-                             UnitId = u.UnitId,
-                             UnitName = u.UnitName,
-                             Barcode = u.Barcode,
-                             PiecesPerUnit = u.PiecesPerUnit,
-                             CurrencySymbol = u.Currency.Symbol,
-                             SalePrice = u.SalePrice
-                         }).ToArray()
-
-            })
+            .Select(p => new ProductDetailsDto(
+                p.ProductId,
+                p.Name,
+                p.CategoryId,
+                p.Category!.Name,
+                p.SupplierId,
+                p.Supplier != null ? p.Supplier.Name : null,
+                p.TaxClassId,
+                p.TaxClass!.ClassName,
+                p.MinStockLevel,
+                p.ImagePath,
+                p.IsReturnable,
+                p.IsQuickItem,
+                p.IsActive,
+                p.CreatedAt,
+                p.CreatedByNavigation.Username,
+                p.LastModified,
+                p.UserModifiedNavigation.Username,
+                p.DeactivatedDate,
+                p.DeactivatedByUser != null
+                    ? p.DeactivatedByUser.Username
+                    : null,
+                p.ProductUnits
+                    .Where(u => u.IsActive)
+                    .OrderBy(u => u.PiecesPerUnit)
+                    .Select(u => new ProductUnitSummaryDto(
+                        u.UnitId,
+                        u.UnitName,
+                        u.Barcode,
+                        u.PiecesPerUnit,
+                        u.Currency.Symbol,
+                        u.SalePrice
+                    ))
+                    .ToArray()
+            ))
             .ToListAsync();
 
-        return (items, totalCount);
+        return new PagedResult<ProductDetailsDto>
+        {
+            Items = items,
+            TotalCount = totalCount,
+            PageNumber = pageNumber,
+            PageSize = pageSize
+        };
     }
-
     public async Task<IReadOnlyList<LowStockProductDto>> GetLowStockProductsAsync()
     {
         return await _dbSet
             .AsNoTracking()
-            .Where(p => p.IsActive == true && p.InventoryBalances.Sum(ib => ib.Quantity) <= p.MinStockLevel)
-            .Select(p => new LowStockProductDto
-            {
-                ProductId = p.ProductId,
-                Name = p.Name,
-                MinStockLevel = p.MinStockLevel,
-                CurrentTotalQuantity = p.InventoryBalances.Sum(ib => ib.Quantity)
-            })
-            .OrderBy(p => p.Name)
-            .ToListAsync();
+            .Where(p => p.IsActive
+                     && (p.InventoryBalances
+                          .Where(ib => ib.Location.IsActive)
+                          .Sum(ib => (decimal?)ib.Quantity) ?? 0m) <= p.MinStockLevel)
+                   .Select(p => new LowStockProductDto(
+                      p.ProductId,
+                      p.Name,
+                      p.MinStockLevel,
+                      p.InventoryBalances
+                 .Where(ib => ib.Location.IsActive)
+                .Sum(ib => (decimal?)ib.Quantity) ?? 0m
+                    ))
+                  .OrderBy(p => p.Name)
+                  .ToListAsync();
     }
-
 }
+
+

@@ -2,12 +2,15 @@
 using API.Security;
 using API.Services;
 using Application.DependencyInjection;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Inferastructure.DependencyInjection;
+using Inferastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using System.IdentityModel.Tokens.Jwt;
 using System.Threading.RateLimiting;
+
 
 // 1️⃣ إنشاء مُنشئ التطبيق (نقطة البداية)
 var builder = WebApplication.CreateBuilder(args);
@@ -86,6 +89,8 @@ builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProv
 // ج) تسجيل "حارس البوابة" الذي يفحص التوكن ليتأكد من امتلاك المستخدم للصلاحية المطلوبة
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
+// لتوفير الوقت الحالي بتوقيت UTC والتوقيت المحلي لليمن (UTC+3).
+builder.Services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
 // ==========================================
 // 🚀 مرحلة بناء التطبيق وتفعيل الـ Middlewares

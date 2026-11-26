@@ -21,25 +21,17 @@ public partial class Period
 
     public decimal OpeningCashYer { get; set; }
 
-    public decimal OpeningCashSar { get; set; }
-
     public decimal? ExpectedCashYer { get; set; }
 
     public decimal? ActualCashYer { get; set; }
 
     public decimal? DifferenceYer { get; set; }
 
-    public decimal? ExpectedCashSar { get; set; }
-
-    public decimal? ActualCashSar { get; set; }
-
-    public decimal? DifferenceSar { get; set; }
-
     public string? ClosingNotes { get; set; }
 
     public bool IsClosed { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -55,6 +47,7 @@ public partial class Period
 
     public virtual ICollection<CashTransaction> CashTransactions { get; set; } = new List<CashTransaction>();
 
+    public virtual ICollection<PaymentBatch> PaymentBatches { get; set; } = new List<PaymentBatch>();
     public virtual User? ClosedByUser { get; set; }
 
     public virtual User CreatedByNavigation { get; set; } = null!;
@@ -66,8 +59,6 @@ public partial class Period
     public virtual ICollection<OrderReturn> OrderReturns { get; set; } = new List<OrderReturn>();
 
     public virtual ICollection<Order> Orders { get; set; } = new List<Order>();
-
-    public virtual ICollection<PeriodEvent> PeriodEvents { get; set; } = new List<PeriodEvent>();
 
     public virtual ICollection<PurchaseInvoice> PurchaseInvoices { get; set; } = new List<PurchaseInvoice>();
 

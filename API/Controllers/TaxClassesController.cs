@@ -1,24 +1,19 @@
-﻿using API.Requests;
-using Application.Features.TaxClass.Commands.CreateTaxClass;
+﻿using API.Requests.TaxClasses;
 using Application.Features.TaxClass.Commands.DeactivateTaxClass;
 using Application.Features.TaxClass.Commands.ReactivateTaxClass;
 using Application.Features.TaxClass.Commands.UpdateTaxClass;
 using Application.Features.TaxClass.Queries.GetTaxClasses;
-using Application.Features.TaxClass.TaxRateHistory.Commands.AddTaxRate;
-using Application.Features.TaxClass.TaxRateHistory.Commands.DeactivateTaxRate;
-using Application.Features.TaxClass.TaxRateHistory.Queries.GetCurrentTaxRates;
-using Application.Features.TaxClass.TaxRateHistory.Queries.GetTaxRateHistory;
+using Application.Features.TaxClasses.Queries.GetTaxRateHistory;
+using Application.Features.TaxClassws.Commands.CreateTaxClass;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers
 {
-    [ApiController]
-    [Route("api/tax-classes")]
-    [Authorize(Policy = "MANAGE_TAXES")]
+    [Route("api/[controller]")]
 
-    public class TaxClassesController : ControllerBase
+    public class TaxClassesController : BaseApiController
     {
         private readonly IMediator _mediator;
 
@@ -27,122 +22,73 @@ namespace API.Controllers
             _mediator = mediator;
         }
 
+        [Authorize(Policy = "CREATE_TAX_CLASS")]
         [HttpPost]
         public async Task<IActionResult> CreateTaxClass([FromBody] CreateTaxClassRequest request)
         {
             var command = new CreateTaxClassCommand(request.ClassName, request.CalculationType,request.DefaultRate, request.Description);
             var result = await _mediator.Send(command);
 
-            if (!result.IsSuccess)
-            {
-                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            }
-
-            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data, Message = result.Message });
+            return HandleResult(result);
         }
 
 
+        [Authorize(Policy = "UPDATE_TAX_CLASS")]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateTaxClass(int id, [FromBody] UpdateTaxClassRequest request)
         {
-            var command = new UpdateTaxClassCommand(id, request.ClassName, request.CalculationType,request.DefaultRate, request.Description);
+            var command = new UpdateTaxClassCommand(id, request.ClassName, request.NewRate, request.Description);
             var result = await _mediator.Send(command);
 
-            if (!result.IsSuccess)
-            {
-                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            }
-
-            return StatusCode(result.StatusCode, new { success = true, message = result.Message });
+            return HandleResult(result);
 
         }
 
+        [Authorize(Policy = "DEACTIVATE_TAX_CLASS")]
         [HttpPut("{id:int}/deactivate")]
         public async Task<IActionResult> DeactivateTaxClass(int id)
         {
 
             var command = new DeactivateTaxClassCommand(id);
             var result = await _mediator.Send(command);
-
-            if (!result.IsSuccess)
-            {
-                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            }
-
-            return StatusCode(result.StatusCode, new { Success = true, message = result.Message });
+            return HandleResult(result);
 
         }
 
+        [Authorize(Policy = "REACTIVATE_TAX_CLASS")]
         [HttpPut("{id:int}/reactivate")]
         public async Task<IActionResult> Reactivate(int id)
         {
             var command = new ReactivateTaxClassCommand(id);
             var result = await _mediator.Send(command);
 
-            if (!result.IsSuccess)
-            {
-                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            }
+            return HandleResult(result);
 
-            return StatusCode(result.StatusCode, new { Success = true, message = result.Message });
         }
 
         [HttpGet]
-        [Authorize] 
+        [Authorize(Policy = "VIEW_TAX_CLASSES")]
+
         public async Task<IActionResult> GetTaxClasses()
         {
             var query = new GetTaxClassesQuery();
 
-            var data = await _mediator.Send(query);
+            var result = await _mediator.Send(query);
 
-            return Ok(new { Success = true, Data = data });
+            return HandleResult(result);
         }
 
-        [HttpPost("{taxClassId:int}/rates")]
-        [Authorize(Policy = "ADD_TAX_RATE")] // 🛡️ حصري للإدارة العليا
-        public async Task<IActionResult> AddTaxRate(int taxClassId, [FromBody] AddTaxRateRequest request)
+
+
+        [HttpGet("{id:int}/history")]
+        [Authorize(Policy = "VIEW_TAX_CLASSES")]
+        public async Task<IActionResult> GetHistory(int id, CancellationToken cancellationToken)
         {
-            var command = new AddTaxRateCommand(taxClassId, request.RatePercentage);
-
-            var result = await _mediator.Send(command);
-
-            if (!result.IsSuccess)
-                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-
-            return StatusCode(result.StatusCode, new { Success = true, Message = "تم تحديث نسبة الضريبة بنجاح.", Data = result.Data });
+            var result = await _mediator.Send(new GetTaxRateHistoryQuery(id), cancellationToken);
+            return HandleResult(result);
         }
 
-        [HttpPut("rates/{rateId:int}/deactivate")]
-        [Authorize(Policy = "DEACTIVATE_TAX_RATE")]
-        public async Task<IActionResult> DeactivateTaxRate(int rateId)
-        {
-            var command = new DeactivateTaxRateCommand(rateId);
-            var result = await _mediator.Send(command);
-
-            if (!result.IsSuccess)
-                return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-
-            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message});
-        }
-
-        [HttpGet("rates/current")]
-        [Authorize] 
-        public async Task<IActionResult> GetCurrentTaxRates()
-        {
-            var command = new GetCurrentTaxRatesQuery();
-            var data = await _mediator.Send(command);
-
-            return Ok(new { Success = true, Data = data });
-        }
-
-        [HttpGet("{taxClassId:int}/rates/history")]
-        [Authorize(Policy = "VIEW_TAX_RATE_HISTORY")]
-        public async Task<IActionResult> GetTaxRateHistory(int taxClassId)
-        {
-            var command = new GetTaxRateHistoryQuery(taxClassId);
-            var data = await _mediator.Send(command);
-            return Ok(new { Success = true, Data = data });
-        }
+      
 
     }
 }

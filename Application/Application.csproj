@@ -17,8 +17,6 @@
     <ProjectReference Include="..\Domain\Domain.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Features\Currencies\Commands\" />
-  </ItemGroup>
+ 
 
 </Project>

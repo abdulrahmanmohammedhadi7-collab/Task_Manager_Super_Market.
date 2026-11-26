@@ -1,8 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.DTOs;
-using Application.Exceptions;
-using Application.Interfaces;
-using Application.Interfaces.Repositories;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 
 using MediatR;
@@ -12,61 +10,52 @@ namespace Application.Features.Products.Commands.DeactivateProducts
     public class DeactivateProductCommandHandler : IRequestHandler<DeactivateProductCommand, Result<bool>>
     {
         private readonly IProductRepository _productRepo;
-        private readonly IGenericRepository<InventoryBalance> _inventoryRepo;
+        private readonly IGenericRepository<InventoryBalance> _balanceRepo;
+        private readonly IDateTimeProvider _dateTime;
         private readonly ICurrentUserService _currentUser;
-        private readonly IGenericRepository<ProductUnit> _productUnitRepo;
 
-        public DeactivateProductCommandHandler(  IProductRepository productRepo, IGenericRepository<InventoryBalance> inventoryRepo, IGenericRepository<ProductUnit> productUnitRepository,ICurrentUserService currentUser)
+        public DeactivateProductCommandHandler(
+            IProductRepository productRepo,
+            IGenericRepository<InventoryBalance> balanceRepo,
+            IDateTimeProvider dateTime,
+            ICurrentUserService currentUser)
         {
             _productRepo = productRepo;
-            _inventoryRepo = inventoryRepo;
+            _balanceRepo = balanceRepo;
+            _dateTime = dateTime;
             _currentUser = currentUser;
-            _productUnitRepo = productUnitRepository;
         }
 
         public async Task<Result<bool>> Handle(DeactivateProductCommand request, CancellationToken cancellationToken)
         {
+            int adminId = _currentUser.UserId;
+            if (adminId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
             var product = await _productRepo.GetByIdAsync(request.ProductId);
-
             if (product == null)
-                return Result<bool>.Failure("لا يمكن تعطيل المنتج لانه غير موجود",404);
+                return Result<bool>.Failure("المنتج المطلوب غير موجود.", 404);
 
             if (!product.IsActive)
-                return Result<bool>.SuccessWithNote(true, true, "المنتج معطل مسبقا");
+                return Result<bool>.Failure("المنتج معطّل مسبقاً.", 409);
 
-            bool HasPositiveBalance = await _inventoryRepo.AnyAsync(u => u.ProductId == request.ProductId && u.Quantity > 0);
+            // حماية رأس المال في View_InventoryValuation: منع تعطيل منتج ما زال له رصيد مخزني!
+            bool hasNonZeroStock = await _balanceRepo.AnyAsync(
+                b => b.ProductId == product.ProductId && b.Quantity != 0m);
 
-            if (HasPositiveBalance) 
-                return Result<bool>.Failure("لا يمكن إيقاف هذا المنتج لأن لديه رصيداً في المخازن. يرجى تصفير الرصيد أولاً.");
+            if (hasNonZeroStock)
+                return Result<bool>.Failure(
+                    "لا يمكن تعطيل هذا المنتج لوجود كميات متوفرة منه في المخزون. يجب تصريفها أو تسويتها جردياً أولاً.", 409);
 
+            DateTime now = _dateTime.Now;
             product.IsActive = false;
-            product.DeactivatedByUserId = _currentUser.UserId;
-            product.DeactivatedDate = DateTime.UtcNow;
-
-            product.LastModified = DateTime.UtcNow;
-            product.UserModified = _currentUser.UserId;
-
-            await _productRepo.UpdateAsync(product);
-
-
-            var unitEntities = await _productUnitRepo.GetListTrackedAsync(u=> u.ProductId == request.ProductId && u.IsActive == true);
-
-            foreach (var unit in unitEntities)
-            {
-                unit.IsActive = false;
-                unit.DeactivatedByUserId = _currentUser.UserId;
-                unit.DeactivatedDate = DateTime.UtcNow;
-                unit.LastModified = DateTime.UtcNow;
-                unit.UserModified = _currentUser.UserId;
-
-                await _productUnitRepo.UpdateAsync(unit);
-            }
-
+            product.DeactivatedByUserId = adminId;
+            product.DeactivatedDate = now;
+            product.LastModified = now;
+            product.UserModified = adminId;
 
             await _productRepo.SaveChangesAsync();
-
-            return Result<bool>.Success(true);
+            return Result<bool>.Success(true, 200, "تم تعطيل المنتج بنجاح.");
         }
     }
 }

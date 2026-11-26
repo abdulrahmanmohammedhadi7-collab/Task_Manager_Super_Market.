@@ -1,5 +1,5 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
+﻿using Application.DTOs.Lookups;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
@@ -14,7 +14,7 @@ namespace Application.Features.Lookups.Queries.GetOrderStatuses
         public async Task<IReadOnlyList<ReferenceItemDto>> Handle(GetOrderStatusesQuery request, CancellationToken cancellationToken)
         {
             return await _repository.GetAllAsync(
-                selector: x => new ReferenceItemDto { Id = x.OrderStatusId, Name = x.StatusName },
+                selector: x => new ReferenceItemDto ( x.OrderStatusId,  x.StatusName ),
                 predicate: x => x.IsActive == true
             );
         }

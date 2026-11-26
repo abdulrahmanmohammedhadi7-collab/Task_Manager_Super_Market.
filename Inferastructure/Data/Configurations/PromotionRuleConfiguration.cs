@@ -12,7 +12,9 @@ namespace Inferastructure.Data.Configurations
             
                 builder.HasKey(e => e.RuleId).HasName("PK__Promotio__110458C2C713987C");
 
-                builder.Property(e => e.RuleId).HasColumnName("RuleID");
+            builder.HasIndex(e => new { e.PromoId, e.ThresholdValue }).IsUnique().HasDatabaseName("UQ_PromotionRules_Threshold").HasFilter("[IsActive] = 1");
+
+            builder.Property(e => e.RuleId).HasColumnName("RuleID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
@@ -24,7 +26,6 @@ namespace Inferastructure.Data.Configurations
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.PromoId).HasColumnName("PromoID");
                 builder.Property(e => e.RewardValue).HasColumnType("decimal(18, 2)");
-                builder.Property(e => e.RuleType).HasMaxLength(50);
                 builder.Property(e => e.ThresholdValue).HasColumnType("decimal(18, 2)");
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.PromotionRuleCreatedByNavigations)

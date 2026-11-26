@@ -12,6 +12,7 @@ namespace Domain.Entities_Views
         public bool IsActive { get; set; }
         public int DefaultCurrencyID { get; set; }
         public string DefaultCurrencyName { get; set; } = string.Empty;
+        public decimal RemainingOpeningBalance { get; set; }
 
         // Audit Data
         public DateTime CreatedAt { get; set; }

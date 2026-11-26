@@ -17,7 +17,13 @@ public partial class PurchaseReturnItem
 
     public decimal ReturnPrice { get; set; }
 
-    public bool? IsActive { get; set; }
+    public decimal PiecesPerUnitSnapshot { get; set; }
+
+    public decimal SubTotalRefundOriginal { get; set; }
+
+    public decimal SubTotalRefundYer { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

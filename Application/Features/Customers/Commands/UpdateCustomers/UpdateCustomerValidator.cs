@@ -1,4 +1,4 @@
-﻿using Application.Interfaces;
+﻿using Application.Interfaces.Persistence;
 using FluentValidation;
 
 namespace Application.Features.Customers.Commands.UpdateCustomers

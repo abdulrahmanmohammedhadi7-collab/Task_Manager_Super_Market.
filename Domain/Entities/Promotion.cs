@@ -13,11 +13,13 @@ public partial class Promotion
 
     public int TargetId { get; set; }
 
+    public int Priority { get; set; }
+
     public DateTime StartDate { get; set; }
 
     public DateTime EndDate { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -35,13 +37,17 @@ public partial class Promotion
 
     public virtual User? DeactivatedByUser { get; set; }
 
-    public virtual ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
-
     public virtual PromoType PromoType { get; set; } = null!;
-
-    public virtual ICollection<PromotionRule> PromotionRules { get; set; } = new List<PromotionRule>();
 
     public virtual PromotionTarget Target { get; set; } = null!;
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
+
+    public virtual ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
+
+    public virtual ICollection<PromotionItem> PromotionItems { get; set; } = new List<PromotionItem>();
+
+    public virtual ICollection<PromotionRule> PromotionRules { get; set; } = new List<PromotionRule>();
+
+
 }

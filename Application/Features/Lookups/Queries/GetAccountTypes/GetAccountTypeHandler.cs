@@ -1,5 +1,5 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
+﻿using Application.DTOs.Lookups;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
@@ -15,7 +15,7 @@ namespace Application.Features.Lookups.Queries.GetAccountTypes
         public async Task<IReadOnlyList<ReferenceItemDto>> Handle(GetAccountTypeQuery request, CancellationToken cancellationToken)
         {
             return await _repository.GetAllAsync(
-                selector: x => new ReferenceItemDto { Id = x.AccountTypeId, Name = x.TypeName },
+                selector: x => new ReferenceItemDto (x.AccountTypeId,  x.TypeName ),
                 predicate: x => x.IsActive == true
             );
         }

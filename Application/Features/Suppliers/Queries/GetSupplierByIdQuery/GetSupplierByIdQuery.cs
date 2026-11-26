@@ -1,5 +1,5 @@
 ﻿using Application.Common.Models;
-using Application.DTOs;
+using Application.DTOs.Suppliers;
 using MediatR;
 
 

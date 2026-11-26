@@ -11,11 +11,11 @@ public partial class User
 
     public string PasswordHash { get; set; } = null!;
 
+    public int FailedLoginAttempts { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime? LastLoginDate { get; set; }
-
-    public int? FailedLoginAttempts { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -64,13 +64,6 @@ public partial class User
     public virtual ICollection<Customer> CustomerUserModifiedNavigations { get; set; } = new List<Customer>();
 
     public virtual User? DeactivatedByUser { get; set; }
-
-    public virtual ICollection<EventType> EventTypeCreatedByNavigations { get; set; } = new List<EventType>();
-
-    public virtual ICollection<EventType> EventTypeDeactivatedByUsers { get; set; } = new List<EventType>();
-
-    public virtual ICollection<EventType> EventTypeUserModifiedNavigations { get; set; } = new List<EventType>();
-
     public virtual ICollection<ExchangeRate> ExchangeRateCreatedByNavigations { get; set; } = new List<ExchangeRate>();
 
     public virtual ICollection<ExchangeRate> ExchangeRateDeactivatedByUsers { get; set; } = new List<ExchangeRate>();
@@ -178,12 +171,6 @@ public partial class User
     public virtual ICollection<Period> PeriodCreatedByNavigations { get; set; } = new List<Period>();
 
     public virtual ICollection<Period> PeriodDeactivatedByUsers { get; set; } = new List<Period>();
-
-    public virtual ICollection<PeriodEvent> PeriodEventCreatedByNavigations { get; set; } = new List<PeriodEvent>();
-
-    public virtual ICollection<PeriodEvent> PeriodEventDeactivatedByUsers { get; set; } = new List<PeriodEvent>();
-
-    public virtual ICollection<PeriodEvent> PeriodEventUserModifiedNavigations { get; set; } = new List<PeriodEvent>();
 
     public virtual ICollection<Period> PeriodOpenedByUsers { get; set; } = new List<Period>();
 

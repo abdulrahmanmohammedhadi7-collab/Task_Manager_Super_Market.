@@ -1,10 +1,11 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
+﻿using Application.Common.Models;
+using Application.DTOs.Categories;
+using Application.Interfaces.Persistence;
 using MediatR;
 
 namespace Application.Features.Categories.Queries.GetLeafCategories;
 
-public class GetLeafCategoriesHandler : IRequestHandler<GetLeafCategoriesQuery, IReadOnlyList<CategorySummaryDto>>
+public class GetLeafCategoriesHandler : IRequestHandler<GetLeafCategoriesQuery, Result<IReadOnlyList<CategorySummaryDto>>>
 {
     private readonly ICategoryRepository _repository;
 
@@ -13,9 +14,12 @@ public class GetLeafCategoriesHandler : IRequestHandler<GetLeafCategoriesQuery, 
         _repository = repository;
     }
 
-    public async Task<IReadOnlyList<CategorySummaryDto>> Handle(GetLeafCategoriesQuery request, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<CategorySummaryDto>>> Handle(GetLeafCategoriesQuery request, CancellationToken cancellationToken)
     {
-       return await _repository.GetLeafCategoriesAsync();
-  
+        var leafCategories = await _repository.GetLeafCategoriesAsync();
+
+
+        return Result<IReadOnlyList<CategorySummaryDto>>.Success(leafCategories);
+
     }
 }

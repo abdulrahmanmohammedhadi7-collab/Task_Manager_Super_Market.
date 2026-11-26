@@ -17,21 +17,25 @@ public partial class PurchaseInvoiceDetail
 
     public decimal UnitPrice { get; set; }
 
-    public int CurrencyId { get; set; }
-
-    public decimal ExchangeRate { get; set; }
-
     public decimal DiscountAmount { get; set; }
 
     public DateOnly? ExpiryDate { get; set; }
 
     public decimal TaxPercentage { get; set; }
 
-    public decimal? TaxAmountYer { get; set; }
+    public decimal TaxAmountYer { get; set; }
 
-    public decimal? SubTotalBaseYer { get; set; }
+    public decimal SubTotalBaseYer { get; set; }
 
-    public bool? IsActive { get; set; }
+    public decimal PiecesPerUnitSnapshot { get; set; }
+
+    public decimal TaxAmountOriginal { get; set; }
+
+    public decimal SubTotalOriginal { get; set; }
+
+    public decimal EffectiveUnitCostYer { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -46,8 +50,6 @@ public partial class PurchaseInvoiceDetail
     public DateTime? DeactivatedDate { get; set; }
 
     public virtual User CreatedByNavigation { get; set; } = null!;
-
-    public virtual Currency Currency { get; set; } = null!;
 
     public virtual User? DeactivatedByUser { get; set; }
 

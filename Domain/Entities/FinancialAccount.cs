@@ -13,7 +13,7 @@ public partial class FinancialAccount
 
     public int BaseCurrencyId { get; set; }
 
-    public decimal CurrentBalance { get; set; }
+    public bool IsSystem { get; set; }
 
     public bool IsActive { get; set; }
 

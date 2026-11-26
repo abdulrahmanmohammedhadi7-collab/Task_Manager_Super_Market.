@@ -10,9 +10,11 @@ namespace Inferastructure.Data.Configurations
         public void Configure(EntityTypeBuilder<Register> builder)
         {
 
-                builder.HasKey(e => e.RegisterId).HasName("PK__Register__B91FAA99B779DC0B");
+                builder.HasKey(e => e.RegisterId).HasName("PK_Registers_RegisterID");
 
-                builder.HasIndex(e => e.RegisterName, "UQ__Register__D11BE3448431C5A6").IsUnique();
+                builder.HasIndex(e => new { e.LocationId, e.RegisterName }, "UQ_Registers_Location_RegisterName").IsUnique();
+
+                builder.HasIndex(e => e.LocationId, "IX_Registers_LocationID");
 
                 builder.Property(e => e.RegisterId).HasColumnName("RegisterID");
                 builder.Property(e => e.CreatedAt)
@@ -25,7 +27,6 @@ namespace Inferastructure.Data.Configurations
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.LocationId)
-                    .HasDefaultValue(1)
                     .HasColumnName("LocationID");
                 builder.Property(e => e.RegisterName).HasMaxLength(50);
 

@@ -9,7 +9,7 @@ public partial class PurchaseInvoiceType
 
     public string TypeName { get; set; } = null!;
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

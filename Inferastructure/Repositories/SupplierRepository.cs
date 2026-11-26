@@ -1,5 +1,6 @@
 ﻿using Application.DTOs;
-using Application.Interfaces;
+using Application.DTOs.Suppliers;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using Domain.Entities_Views;
 using Inferastructure.Data;
@@ -13,48 +14,48 @@ namespace Inferastructure.Repositories
 
         public async Task<SupplierDetailsDto?> GetSupplierDetailsAsync(int supplierId)
         {
-            // 1. نجلب כל سطور הـ View التي تخص هذا المورد (كل سطر يمثل عملة مختلفة)
+            // 1. جلب جميع سطور المورد من الـ View
             var viewData = await _dbContext.ViewSupplierFullDetails
                 .AsNoTracking()
                 .Where(v => v.SupplierID == supplierId)
                 .ToListAsync();
 
-            if (!viewData.Any()) return null; // المورد غير موجود
+            if (viewData.Count == 0)
+                return null;
 
-            // 2. נأخذ بيانات המورد מן السطر الأول (لأنها مكررة في كل السطور)
-            var firstRow = viewData.First();
+            // 2. بيانات المورد الأساسية من أول سطر
+            var firstRow = viewData[0];
 
-            var dto = new SupplierDetailsDto
-            {
-                SupplierId = firstRow.SupplierID,
-                Name = firstRow.Name,
-                Phone = firstRow.Phone,
-                Notes = firstRow.Notes,
-                DefaultCurrencyId = firstRow.DefaultCurrencyID,
-                DefaultCurrencyName = firstRow.DefaultCurrencyName,
-                IsActive = firstRow.IsActive,
-                CreatedAt = firstRow.CreatedAt,
-                CreatedBy = firstRow.CreatedBy,
-                LastModified = firstRow.LastModified,
-                UserModified = firstRow.UserModified,
-                DeactivatedByUserId = firstRow.DeactivatedByUserID,
-                DeactivatedDate = firstRow.DeactivatedDate,
+            // 3. إنشاء قائمة الأرصدة
+            var balances = viewData
+                .Select(v => new SupplierBalanceDto(
+                    CurrencyId: v.CurrencyID,
+                    CurrencyCode: v.CurrencyCode,
+                    Symbol: v.Symbol,
+                    OpeningBalance: v.OpeningBalance,
+                    TotalPurchases: v.TotalPurchases,
+                    TotalPayments: v.TotalPayments,
+                    NetBalance: v.NetBalance
+                ))
+                .ToArray();
 
-                // 3. 🌟 نأخذ كل السطور ونحولها لقائمة أرصدة
-                Balances = viewData.Select(v => new SupplierBalanceDto
-                {
-                    CurrencyId = v.CurrencyID,
-                    CurrencyCode = v.CurrencyCode,
-                    Symbol = v.Symbol,
-                    OpeningBalance = v.OpeningBalance,
-                    TotalPurchases = v.TotalPurchases,
-                    TotalPayments = v.TotalPayments,
-                    NetBalance = v.NetBalance,
-
-                }).ToArray()
-            };
-
-            return dto;
+            // 4. إنشاء DTO المورد
+            return new SupplierDetailsDto(
+                SupplierId: firstRow.SupplierID,
+                Name: firstRow.Name,
+                Phone: firstRow.Phone,
+                Notes: firstRow.Notes,
+                IsActive: firstRow.IsActive,
+                DefaultCurrencyName: firstRow.DefaultCurrencyName,
+                DefaultCurrencyId: firstRow.DefaultCurrencyID,
+                Balances: balances,
+                CreatedBy: firstRow.CreatedBy,
+                CreatedAt: firstRow.CreatedAt,
+                LastModified: firstRow.LastModified,
+                UserModified: firstRow.UserModified,
+                DeactivatedByUserId: firstRow.DeactivatedByUserID,
+                DeactivatedDate: firstRow.DeactivatedDate
+            );
         }
 
         public async Task<bool> HasAnyOutstandingBalanceAsync(int supplierId)

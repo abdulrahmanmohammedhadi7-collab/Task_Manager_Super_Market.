@@ -11,7 +11,15 @@ public partial class InventoryReason
 
     public string? Description { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
+
+    public bool IsSystem { get; set; }
+
+    public bool IsSalesReturnAllowed { get; set; }
+
+    public bool IsPurchaseReturnAllowed { get; set; }
+
+    public bool IsAdjustmentAllowed { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

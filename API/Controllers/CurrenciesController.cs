@@ -1,4 +1,5 @@
-﻿using API._ٌRequests;
+﻿using API.Controllers;
+using API.Requests.Currencies;
 using Application.Features.Currencies.ExchangeRates.Commands.AddExchangeRate;
 using Application.Features.Currencies.ExchangeRates.Queries.GetCurrentExchangeRates;
 using Application.Features.Currencies.ExchangeRates.Queries.GetExchangeRateHistory;
@@ -8,9 +9,8 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-[ApiController]
 [Route("api/[controller]")]
-public class CurrenciesController : ControllerBase
+public class CurrenciesController : BaseApiController
 {
     private readonly IMediator _mediator;
     public CurrenciesController(IMediator mediator) => _mediator = mediator;
@@ -25,7 +25,7 @@ public class CurrenciesController : ControllerBase
     public async Task<IActionResult> GetCurrencies() 
     {
         var result = await _mediator.Send(new GetCurrenciesQuery());
-        return Ok(new { Success = true, Data = result });
+        return HandleResult(result);
     }
 
     [HttpGet("base")]
@@ -33,13 +33,7 @@ public class CurrenciesController : ControllerBase
     public async Task<IActionResult> GetBaseCurrency()
     {
         var result = await _mediator.Send(new GetBaseCurrencyQuery());
-
-        if (!result.IsSuccess)
-        {
-            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-        }
-
-        return StatusCode(result.StatusCode, new { Success = true, Data = result.Data, Message = result.Message });
+        return HandleResult(result);
     }
 
     // ==========================================
@@ -53,11 +47,7 @@ public class CurrenciesController : ControllerBase
         var command = new AddExchangeRateCommand(request.CurrencyId, request.RateToLocal);
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-        }
-        return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+        return HandleResult(result);
     }
 
 
@@ -66,7 +56,7 @@ public class CurrenciesController : ControllerBase
     public async Task<IActionResult> GetCurrentRates()
     {
         var result = await _mediator.Send(new GetCurrentExchangeRatesQuery());
-        return Ok(new { Success = true, Data = result, Message = "تم جلب أسعار الصرف الحالية بنجاح." });
+        return HandleResult(result);
     }
 
 
@@ -76,7 +66,8 @@ public class CurrenciesController : ControllerBase
     {
         var query = new GetExchangeRateHistoryQuery(currencyId);
         var result = await _mediator.Send(query);
-        return Ok(new { Success = true, Data = result, Message = "تم جلب سجل أسعار الصرف بنجاح." });
+
+        return HandleResult(result);
     }
 
 }

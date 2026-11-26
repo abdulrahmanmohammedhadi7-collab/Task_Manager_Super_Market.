@@ -1,5 +1,5 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
+﻿using Application.DTOs.Lookups;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
@@ -14,7 +14,7 @@ namespace Application.Features.Lookups.Queries.GetPromotionTargets
         public async Task<IReadOnlyList<ReferenceItemDto>> Handle(GetPromotionTargetQuery request, CancellationToken cancellationToken)
         {
             return await _repository.GetAllAsync(
-                selector: x => new ReferenceItemDto { Id = x.TargetId, Name = x.TargetName },
+                selector: x => new ReferenceItemDto ( x.TargetId, x.TargetName ),
                 predicate: x => x.IsActive == true
             );
         }

@@ -9,6 +9,8 @@ public partial class PromotionTarget
 
     public string TargetName { get; set; } = null!;
 
+    public bool IsSystem { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }

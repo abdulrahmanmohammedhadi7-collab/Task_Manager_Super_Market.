@@ -26,6 +26,21 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
+
+                builder.Property(s => s.DataType)
+                  .HasMaxLength(20)
+                  .IsRequired();
+           
+                builder.Property(s => s.SettingGroup)
+                  .HasMaxLength(50)
+                  .IsRequired()
+                  .HasDefaultValue("GENERAL");
+
+
+                builder.Property(s => s.IsSystem)
+                  .IsRequired()
+                  .HasDefaultValue(false);
+
                 builder.Property(e => e.SettingKey).HasMaxLength(50);
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.SettingCreatedByNavigations)

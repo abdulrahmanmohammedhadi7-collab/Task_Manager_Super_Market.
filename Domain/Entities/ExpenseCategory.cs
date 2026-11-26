@@ -11,9 +11,9 @@ public partial class ExpenseCategory
 
     public int? ParentCategoryId { get; set; }
 
-    public bool? IsTaxDeductible { get; set; }
+    public bool IsTaxDeductible { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

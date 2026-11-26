@@ -13,7 +13,11 @@ public partial class TransferDetail
 
     public decimal Quantity { get; set; }
 
-    public bool? IsActive { get; set; }
+    public decimal PiecesPerUnitSnapshot { get; set; }
+
+    public decimal UnitCostSnapshot { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

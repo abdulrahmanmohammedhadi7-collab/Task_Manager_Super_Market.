@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿
 
 namespace Domain.Entities;
 
@@ -12,6 +11,8 @@ public partial class TaxClass
     public string CalculationType { get; set; } = null!;
 
     public decimal DefaultRate { get; set; }
+
+    public bool IsSystem { get; set; }
 
     public string? Description { get; set; }
 

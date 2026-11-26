@@ -1,64 +1,72 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
-using Application.Interfaces.Repositories;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
 
 namespace Application.Features.Products.ProductUnits.Commands.RaactiveProductUnit
 {
-    public class ReactivateProductUnitHandler : IRequestHandler<ReactivateProductUnitCommand, Result<bool>>
-    {
-        private readonly IGenericRepository<ProductUnit> _ProductUnitRepo;
-        private readonly IProductRepository _Productrepo;
-        private readonly ICurrentUserService _user;
-        private readonly IGenericRepository<Currency> _currencyRepository;
 
-        public ReactivateProductUnitHandler(IGenericRepository<ProductUnit> repo, IProductRepository productRepository  , IGenericRepository<Currency> currencyRepository, ICurrentUserService user)
-        { _ProductUnitRepo = repo;
-            _user = user;
-            _Productrepo = productRepository;
-            _currencyRepository = currencyRepository;
+    public class ReactivateProductUnitCommandHandler : IRequestHandler<ReactivateProductUnitCommand, Result<bool>>
+    {
+        private readonly IGenericRepository<ProductUnit> _unitRepo;
+        private readonly IProductRepository _productRepo;
+        private readonly IGenericRepository<Currency> _currencyRepo;
+        private readonly IDateTimeProvider _dateTime;
+        private readonly ICurrentUserService _currentUser;
+
+        public ReactivateProductUnitCommandHandler(
+            IGenericRepository<ProductUnit> unitRepo,
+            IProductRepository productRepo,
+            IGenericRepository<Currency> currencyRepo,
+            IDateTimeProvider dateTime,
+            ICurrentUserService currentUser)
+        {
+            _unitRepo = unitRepo;
+            _productRepo = productRepo;
+            _currencyRepo = currencyRepo;
+            _dateTime = dateTime;
+            _currentUser = currentUser;
         }
 
         public async Task<Result<bool>> Handle(ReactivateProductUnitCommand request, CancellationToken cancellationToken)
         {
-            var unit = await _ProductUnitRepo.GetByIdAsync(request.UnitId);
+            int adminId = _currentUser.UserId;
+            if (adminId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
+            var unit = await _unitRepo.GetByIdAsync(request.UnitId);
             if (unit == null)
-                return Result<bool>.Failure("لا يمكن تفعيل وحدة المنتج لانها غير موجودة", 404);
+                return Result<bool>.Failure("وحدة المنتج المطلوبة غير موجودة.", 404);
 
             if (unit.IsActive)
-                return Result<bool>.SuccessWithNote(true, true, "وحدة المنتج مفعله مسبقا");
+                return Result<bool>.Failure("وحدة المنتج مفعّلة بالفعل.", 409);
 
-            //هل يوجد وحدة أخرى "نشطة" لنفس المنتج أخذت نفس الاسم أو الباركود؟
-            bool isNameOrBarcodeStolen = await _ProductUnitRepo.AnyAsync(u => u.IsActive == true &&u.ProductId == unit.ProductId && (u.Barcode == unit.Barcode || u.UnitName == unit.UnitName)); 
-  
-            if (isNameOrBarcodeStolen)
-            {
-               return Result<bool>.Failure("لا يمكن إعادة تفعيل هذه الوحدة. يوجد وحدة نشطة أخرى تستخدم نفس الباركود أو نفس اسم الوحدة حالياً.");
-            }
+            if (!await _productRepo.AnyAsync(p => p.ProductId == unit.ProductId && p.IsActive))
+                return Result<bool>.Failure("لا يمكن تفعيل الوحدة لأن المنتج الأب معطّل حالياً.", 400);
 
+            if (!await _currencyRepo.AnyAsync(c => c.CurrencyId == unit.CurrencyId && c.IsActive))
+                return Result<bool>.Failure("لا يمكن تفعيل الوحدة لأن العملة المرتبطة بها معطّلة حالياً.", 400);
 
-            if (!await _Productrepo.AnyAsync(c => c.ProductId == unit.ProductId && c.IsActive))
-               return Result<bool>.Failure("لا يمكن تفعيل الوحدة لأن المنتج التابع لها مُعطل أو موقوف.");
+            // حماية الفهارس الفريدة الثلاثة قبل التفعيل
+            if (await _unitRepo.AnyAsync(u => u.UnitId != unit.UnitId && u.Barcode == unit.Barcode && u.IsActive))
+                return Result<bool>.Failure("لا يمكن تفعيل الوحدة لوجود وحدة فعالة أخرى تحمل نفس الباركود.", 409);
 
-            if (!await _currencyRepository.AnyAsync(c => c.CurrencyId == unit.CurrencyId && c.IsActive))
-               return Result<bool>.Failure("لا يمكن تفعيل وحدة المنتجات لأن العملة غير موجودة أو موقوفة.");
+            if (await _unitRepo.AnyAsync(u => u.UnitId != unit.UnitId && u.ProductId == unit.ProductId && u.UnitName == unit.UnitName && u.IsActive))
+                return Result<bool>.Failure("لا يمكن تفعيل الوحدة لوجود وحدة فعالة أخرى بنفس الاسم لنفس المنتج.", 409);
 
-         
+            if (unit.PiecesPerUnit == 1m && await _unitRepo.AnyAsync(u => u.UnitId != unit.UnitId && u.ProductId == unit.ProductId && u.PiecesPerUnit == 1m && u.IsActive))
+                return Result<bool>.Failure("لا يمكن تفعيل هذه الوحدة لأن للمنتج وحدة أساسية (معامل 1) فعالة حالياً.", 409);
 
             unit.IsActive = true;
             unit.DeactivatedByUserId = null;
             unit.DeactivatedDate = null;
-            unit.LastModified = DateTime.UtcNow;
-            unit.LastModified = DateTime.UtcNow;
-            unit.UserModified = _user.UserId;
+            unit.LastModified = _dateTime.Now;
+            unit.UserModified = adminId;
 
-            await _ProductUnitRepo.SaveChangesAsync();
-
-            return Result<bool>.Success(true);
-
+            await _unitRepo.SaveChangesAsync();
+            return Result<bool>.Success(true, 200, "تم إعادة تفعيل وحدة المنتج بنجاح.");
         }
     }
 }

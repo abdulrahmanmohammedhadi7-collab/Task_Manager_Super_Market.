@@ -13,9 +13,11 @@ namespace Inferastructure.Data.Configurations
             
                 builder.HasKey(e => e.TargetId).HasName("PK__Promotio__2B1F0FB625F99F2D");
 
-                builder.HasIndex(e => e.TargetName, "UQ__Promotio__6869572ADA720AD8").IsUnique();
+                builder.HasIndex(e => e.TargetName, "UQ_PromotionTargets_TargetName").IsUnique();
 
                 builder.Property(e => e.TargetId).HasColumnName("TargetID");
+
+                builder.Property(e => e.IsSystem).IsRequired().HasDefaultValue(false);
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");

@@ -1,6 +1,7 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
-using Application.Interfaces.Repositories;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
+using Domain.Entities;
 using FluentValidation;
 using MediatR;
 
@@ -8,19 +9,36 @@ namespace Application.Features.Categories.Commands.DeactivateCategory;
 
 public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryCommand, Result<bool>>
 {
-    private readonly ICategoryRepository _repository;
+    private readonly ICategoryRepository _categoryRepo;
     private readonly ICurrentUserService _currentUserService;
     private readonly IProductRepository _productRepository;
+    private readonly ICategoryCacheService _CategoryCache;
+    private readonly IDateTimeProvider _dateTime;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public DeactivateCategoryHandler(ICategoryRepository repository, IProductRepository productRepository, ICurrentUserService currentUserService)
+
+
+
+    public DeactivateCategoryHandler(
+        ICategoryRepository repository, IProductRepository productRepository,
+        ICurrentUserService currentUserService, ICategoryCacheService categoryCache,
+        IDateTimeProvider dateTime, IUnitOfWork unitOfWork)
     {
-        _repository = repository;
+        _categoryRepo = repository;
         _currentUserService = currentUserService;
         _productRepository = productRepository;
+        _CategoryCache = categoryCache;
+        _dateTime = dateTime;
+        _unitOfWork = unitOfWork;
     }
     public async Task<Result<bool>> Handle(DeactivateCategoryCommand request, CancellationToken cancellationToken)
     {
-        var category = await _repository.GetByIdAsync(request.CategoryId);
+
+        int adminId = _currentUserService.UserId;
+        if (adminId <= 0)
+            return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
+
+        var category = await _categoryRepo.GetByIdAsync(request.CategoryId);
 
         if (category == null)
             return Result<bool>.Failure("القسم غير موجود.", 404);
@@ -32,47 +50,33 @@ public class DeactivateCategoryHandler : IRequestHandler<DeactivateCategoryComma
         }
 
         // 🌟 1. نجلب كل شجرة هذا القسم هو وأبناؤه وأحفاده(IDs)
-        var allTreeIds = await _repository.GetAllDescendantCategoryIdsAsync(request.CategoryId);
+        var allDescendantIds = await _categoryRepo.GetAllDescendantCategoryIdsAsync(request.CategoryId);
 
         // 🌟 2. الفحص المطلق: هل يوجد "أي" منتج نشط في أي قسم من هذه الشجرة؟
-        bool hasActiveProductsInTree = await _productRepository.HasActiveProductsInCategoryAsync(allTreeIds);
+        bool hasActiveProductsInTree = await _productRepository.HasActiveProductsInCategoryAsync(allDescendantIds);
 
         if (hasActiveProductsInTree)
         {
             return Result<bool>.Failure("لا يمكن تعطيل هذا القسم لوجود منتجات نشطة فيه أو في أحد فروعه. الرجاء نقل أو تعطيل المنتجات أولاً.");
         }
 
-        int currentUserId = _currentUserService.UserId;
-        DateTime now = DateTime.UtcNow;
+        // 3. تعطيل القسم وكل أبنائه الفعالين دفعة واحدة
+        var categoriesToDeactivate = await _categoryRepo.GetCategoriesByIdsAsync(allDescendantIds, trackChanges: true);
+        DateTime now = _dateTime.Now;
 
-        // 🌟 التصحيح 1: نجلب كل الأقسام الموجودة في الشجرة (والتي لا تزال مفعلة) دفعة واحدة لتعطيلها
-        // نستثني القسم الرئيسي لأننا سنعطله في الأسفل
-        var activeDescendantsIds = allTreeIds.Where(id => id != category.CategoryId).ToList();
-
-        if (activeDescendantsIds.Any())
+        foreach (var cat in categoriesToDeactivate.Where(c => c.IsActive))
         {
-            // استخدم الدالة الجديدة التي تجلب قائمة أقسام بناءً على IDs، مع تفعيل المراقبة
-            var descendantsToDeactivate = await _repository.GetCategoriesByIdsAsync(activeDescendantsIds);
-
-            foreach (var descendant in descendantsToDeactivate.Where(c => c.IsActive))
-            {
-                descendant.IsActive = false;
-                descendant.DeactivatedByUserId = currentUserId;
-                descendant.DeactivatedDate = now;
-                descendant.LastModified = now;
-                descendant.UserModified = currentUserId;
-            }
+            cat.IsActive = false;
+            cat.DeactivatedByUserId = adminId;
+            cat.DeactivatedDate = now;
+            cat.LastModified = now;
+            cat.UserModified = adminId;
         }
-        // 2. تعطيل القسم نفسه
-        category.IsActive = false;
-        category.DeactivatedByUserId = currentUserId;
-        category.DeactivatedDate = DateTime.UtcNow;
-        category.LastModified = DateTime.UtcNow;
-        category.UserModified = currentUserId;
 
-        await _repository.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<bool>.Success(true);
+        _CategoryCache.ClearCache();
 
+        return Result<bool>.Success(true, 200, "تم تعطيل القسم وفروعه بنجاح.");
     }
 }

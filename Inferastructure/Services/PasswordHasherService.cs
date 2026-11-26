@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Security;
+﻿using Application.Interfaces.Services;
 using BCrypt.Net;
 
 namespace Inferastructure.Services;

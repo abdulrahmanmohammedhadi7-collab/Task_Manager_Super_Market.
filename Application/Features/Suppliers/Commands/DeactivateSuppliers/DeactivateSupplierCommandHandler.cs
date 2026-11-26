@@ -1,6 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
-using Application.Interfaces.Repositories;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
@@ -11,21 +11,23 @@ namespace Application.Features.Suppliers.Commands.DeactivateSuppliers
     {
         private readonly ISupplierRepository _SupplierRepository;
         private readonly IProductRepository _productRepository;
-
+        private readonly IDateTimeProvider _dateTime;
         private readonly ICurrentUserService _currentUserService;
 
         public DeactivateSupplierCommandHandler(
             ISupplierRepository repository, IProductRepository productRepository,
-            ICurrentUserService currentUserService)
+            ICurrentUserService currentUserService, IDateTimeProvider dateTime)
         {
             _SupplierRepository = repository;
             _currentUserService = currentUserService;
             _productRepository = productRepository;
+            _dateTime = dateTime;
         }
 
         public async Task<Result<bool>> Handle(DeactivateSupplierCommand request, CancellationToken cancellationToken)
         {
             var supplier = await _SupplierRepository.GetByIdAsync(request.SupplierId);
+            DateTime now = _dateTime.Now;
 
             if (supplier == null)
                 return Result<bool>.Failure("لا يمكن تعطيل المورد لانه غير موجود", 404);
@@ -45,9 +47,9 @@ namespace Application.Features.Suppliers.Commands.DeactivateSuppliers
 
 
             supplier.IsActive = false;
-            supplier.DeactivatedDate = DateTime.UtcNow;
+            supplier.DeactivatedDate = now;
             supplier.DeactivatedByUserId = _currentUserService.UserId;
-            supplier.LastModified = DateTime.UtcNow;
+            supplier.LastModified = now;
             supplier.UserModified = _currentUserService.UserId;
 
             await _SupplierRepository.SaveChangesAsync();

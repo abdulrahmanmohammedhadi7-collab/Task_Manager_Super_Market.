@@ -1,9 +1,8 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
-using Domain.Entities;
-using Domain.Entities_Views;
-using Inferastructure.Data;
+﻿using Application.DTOs.Customers;
 using Microsoft.EntityFrameworkCore;
+using Application.Interfaces.Persistence;
+using Domain.Entities;
+using Inferastructure.Data;
 
 
 namespace Inferastructure.Repositories
@@ -15,28 +14,25 @@ namespace Inferastructure.Repositories
         {
             return await _dbContext.ViewCustomerFullDetails
                 .AsNoTracking()
-                .Where(v => v.CustomerID == customerId)
-                .Select(v => new CustomerDetailsDto
-                {
-                    CustomerId = v.CustomerID,
-                    Name = v.Name,
-                    Phone = v.Phone,
-                    IsActive = v.IsActive,
-
-                    // الأرصدة
-                    OpeningBalance = v.OpeningBalance,
-                    TotalCreditSales = v.TotalCreditSales,
-                    TotalPayments = v.TotalPayments,
-                    NetBalance = v.NetBalance, // הצافي جاهز מן الـ View
-
-                    // الـ Audit
-                    CreatedAt = v.CreatedAt,
-                    CreatedBy = v.CreatedBy,
-                    LastModified = v.LastModified,
-                    UserModified = v.UserModified,
-                    DeactivatedByUserId = v.DeactivatedByUserID,
-                    DeactivatedDate = v.DeactivatedDate
-                })
+                .Where(v => v.CustomerId == customerId)
+                .Select(v => new CustomerDetailsDto(
+                    v.CustomerId,
+                    v.Name,
+                    v.Phone,
+                    v.IsActive,
+                    v.CreditLimit,
+                    v.OpeningBalance,
+                    v.RemainingOpeningBalance,
+                    v.TotalCreditSales,
+                    v.TotalPayments,
+                    v.NetBalance,
+                    v.CreatedAt,
+                    v.CreatedBy,
+                    v.LastModified,
+                    v.UserModified,
+                    v.DeactivatedByUserId,
+                    v.DeactivatedDate
+                ))
                 .FirstOrDefaultAsync();
         }
         public async Task<bool> HasAnyOutstandingBalanceAsync(int customerId)
@@ -44,9 +40,11 @@ namespace Inferastructure.Repositories
             // نستخدم הـ View أيضاً כאن لسرعة الحصول على الصافي فقط!
           return await _dbContext.ViewCustomerFullDetails
                 .AsNoTracking()
-                .AnyAsync(v => v.CustomerID == customerId && v.NetBalance != 0);
+                .AnyAsync(v => v.CustomerId == customerId && v.NetBalance != 0);
 
         }
+
+  
 
     }
 }

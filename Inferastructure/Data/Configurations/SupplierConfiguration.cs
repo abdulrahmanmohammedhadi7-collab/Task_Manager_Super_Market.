@@ -28,7 +28,7 @@ namespace Inferastructure.Data.Configurations
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.Name).HasMaxLength(150);
-                builder.Property(e => e.Phone).HasMaxLength(9);
+                builder.Property(e => e.Phone).HasMaxLength(20);
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.SupplierCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)

@@ -1,6 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.DTOs;
-using Application.Interfaces;
+using Application.DTOs.Categories;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
@@ -17,25 +17,23 @@ public class GetCategoryByIdHandler : IRequestHandler<GetCategoryByIdQuery, Resu
 
     public async Task<Result<CategoryDetailsDto>> Handle(GetCategoryByIdQuery request, CancellationToken cancellationToken)
     {
+         if(request.Id <= 0)
+            return Result<CategoryDetailsDto>.Failure("معرف القسم غير صالح.", 400);
+
         var category = await _repository.GetAsync(
-          predicate:  x => x.CategoryId == request.Id, 
+          predicate: x => x.CategoryId == request.Id,
 
-          selector : u => new CategoryDetailsDto
-          {
-              CategoryId = u.CategoryId,
-              Name = u.Name,
-              ParentCategoryId = u.ParentCategoryId,
-              IsActive = u.IsActive,
-
-              CreatedAt = u.CreatedAt,
-              CreatedBy = u.CreatedBy,
-
-              LastModified = u.LastModified,
-              UserModified = u.UserModified,
-
-              DeactivatedByUserId = u.DeactivatedByUserId,
-              DeactivatedDate = u.DeactivatedDate
-          });
+        selector: u => new CategoryDetailsDto(
+                  u.CategoryId,
+                  u.Name,
+                  u.ParentCategoryId,
+                  u.IsActive,
+                  u.CreatedAt,
+                  u.CreatedBy,
+                  u.LastModified,
+                  u.UserModified,
+                  u.DeactivatedByUserId,
+                  u.DeactivatedDate));
 
         if (category is null)
             return Result<CategoryDetailsDto>.Failure("القسم غير موجود.", 404);

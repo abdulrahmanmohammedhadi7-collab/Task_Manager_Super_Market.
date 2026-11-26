@@ -1,5 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
@@ -10,11 +11,14 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
     {
         private readonly ICustomerRepository _repo;
         private readonly ICurrentUserService _user;
+        private readonly IDateTimeProvider _dateTime;
 
-        public UpdateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
+
+        public UpdateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user,IDateTimeProvider dateTime)
         { 
             _repo = repo;
             _user = user; 
+            _dateTime = dateTime;
         }
 
         public async Task<Result<bool>> Handle(UpdateCustomerCommand request, CancellationToken cancellationToken)
@@ -27,11 +31,12 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
             if (!customer.IsActive)
              return Result<bool>.SuccessWithNote(true,wasAlreadyInState : true,"لا يمكن تعديل العميل لأنه معطّل. قم بتفعيله أولاً.");
 
+          
 
             customer.Name = request.Name.Trim();
             customer.Phone = request.Phone.Trim();
             customer.CreditLimit = request.CreditLimit;
-            customer.LastModified = DateTime.UtcNow;
+            customer.LastModified = _dateTime.Now;
             customer.UserModified = _user.UserId;
 
             await _repo.SaveChangesAsync(); 

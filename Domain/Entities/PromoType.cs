@@ -9,6 +9,8 @@ public partial class PromoType
 
     public string TypeName { get; set; } = null!;
 
+    public bool IsSystem { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
@@ -28,6 +30,5 @@ public partial class PromoType
     public virtual User? DeactivatedByUser { get; set; }
 
     public virtual ICollection<Promotion> Promotions { get; set; } = new List<Promotion>();
-
     public virtual User UserModifiedNavigation { get; set; } = null!;
 }

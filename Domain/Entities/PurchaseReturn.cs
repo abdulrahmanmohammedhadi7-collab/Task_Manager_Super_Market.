@@ -11,9 +11,13 @@ public partial class PurchaseReturn
 
     public int SupplierId { get; set; }
 
-    public int UserId { get; set; }
+    public int? PeriodId { get; set; }
 
-    public int PeriodId { get; set; }
+    public string ReturnNumber { get; set; } = null!;
+
+    public Guid IdempotencyKey { get; set; }
+
+    public int LocationId { get; set; }
 
     public decimal TaxAmount { get; set; }
 
@@ -25,7 +29,9 @@ public partial class PurchaseReturn
 
     public decimal TotalCreditAmount { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
+
+    public string? Notes { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -47,7 +53,7 @@ public partial class PurchaseReturn
 
     public virtual ICollection<InventoryLog> InventoryLogs { get; set; } = new List<InventoryLog>();
 
-    public virtual Period Period { get; set; } = null!;
+    public virtual Period? Period { get; set; } = null!;
 
     public virtual PurchaseInvoice PurchaseInvoice { get; set; } = null!;
 
@@ -55,7 +61,7 @@ public partial class PurchaseReturn
 
     public virtual Supplier Supplier { get; set; } = null!;
 
-    public virtual User User { get; set; } = null!;
+    public virtual Location Location { get; set; } = null!;
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
 }

@@ -2,4 +2,8 @@
 using MediatR;
 
 namespace Application.Features.Users.Commands.CreateUser;
-public sealed record CreateUserCommand(string Username, string Password) : IRequest<Result<int>>;
+public sealed record CreateUserCommand(
+    string Username,
+    string Password,
+    IReadOnlyList<int> RoleIds // دور واحد أو أكثر يُربط بالمستخدم في نفس الطلب لتقليل الـ Network Calls
+) : IRequest<Result<int>>;

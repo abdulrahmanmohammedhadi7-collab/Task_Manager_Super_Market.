@@ -1,29 +1,33 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs;
 using Application.Interfaces.Models;
-using Application.Interfaces.Repositories;
+using Application.Interfaces.Persistence;
 using MediatR;
 
 
 namespace Application.Features.Products.Queries.SearchProductsAdmin
 {
-    public class LoadAndSearchProductsHandler : IRequestHandler<LoadAndSearchProductsQuery, PagedResult<ProductDetailsDto>>
+    public sealed class LoadAndSearchProductsHandler: IRequestHandler<LoadAndSearchProductsQuery, Result<PagedResult<ProductDetailsDto>>>
     {
         private readonly IProductRepository _productRepo;
-        public LoadAndSearchProductsHandler(IProductRepository productRepo) => _productRepo = productRepo;
 
-        public async Task<PagedResult<ProductDetailsDto>> Handle(LoadAndSearchProductsQuery request, CancellationToken cancellationToken)
+        public LoadAndSearchProductsHandler(IProductRepository productRepo)
         {
-            // جلب البيانات المقصوصة من الداتابيز
-            var result = await _productRepo.LoadAndSearchProductsAsync(
-          request.SearchTerm, request.CategoryId, request.SupplierId, request.IsActive, request.PageNumber, request.PageSize);
+            _productRepo = productRepo;
+        }
 
-            return new PagedResult<ProductDetailsDto>
-            {
-                Items = result.Items,
-                TotalCount = result.TotalCount,
-                PageNumber = request.PageNumber,
-                PageSize = request.PageSize
-            };
+        public async Task<Result<PagedResult<ProductDetailsDto>>> Handle(LoadAndSearchProductsQuery request,CancellationToken cancellationToken)
+        {
+            var result = await _productRepo.LoadAndSearchProductsAsync(
+                request.SearchTerm,
+                request.CategoryId,
+                request.SupplierId,
+                request.IsActive,
+                request.PageNumber,
+                request.PageSize
+            );
+
+            return Result<PagedResult<ProductDetailsDto>>.Success(result,200);
         }
     }
 }

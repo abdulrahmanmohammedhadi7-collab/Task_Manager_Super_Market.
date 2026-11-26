@@ -34,7 +34,6 @@ namespace Inferastructure.Data.Configurations
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.RateToLocal).HasColumnType("decimal(18, 4)");
-                builder.Property(e => e.UserId).HasColumnName("UserID");
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.ExchangeRateCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
@@ -49,11 +48,6 @@ namespace Inferastructure.Data.Configurations
                 builder.HasOne(d => d.DeactivatedByUser).WithMany(p => p.ExchangeRateDeactivatedByUsers)
                     .HasForeignKey(d => d.DeactivatedByUserId)
                     .HasConstraintName("FK__ExchangeR__Deact__7FB5F314");
-
-                builder.HasOne(d => d.User).WithMany(p => p.ExchangeRateUsers)
-                    .HasForeignKey(d => d.UserId)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
-                    .HasConstraintName("FK__ExchangeR__UserI__7814D14C");
 
                 builder.HasOne(d => d.UserModifiedNavigation).WithMany(p => p.ExchangeRateUserModifiedNavigations)
                     .HasForeignKey(d => d.UserModified)

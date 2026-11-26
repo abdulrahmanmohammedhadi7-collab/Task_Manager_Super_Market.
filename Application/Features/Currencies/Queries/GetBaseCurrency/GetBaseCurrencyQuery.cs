@@ -1,5 +1,5 @@
 ﻿using Application.Common.Models;
-using Application.DTOs;
+using Application.DTOs.Currencies;
 using MediatR;
 
 

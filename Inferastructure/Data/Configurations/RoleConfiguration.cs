@@ -12,9 +12,10 @@ namespace Inferastructure.Data.Configurations
             
                 builder.HasKey(e => e.RoleId).HasName("PK__Roles__8AFACE3AB7CFBB85");
 
-                builder.HasIndex(e => e.RoleName, "UQ__Roles__8A2B6160DDA6C3E6").IsUnique();
+                builder.HasIndex(e => e.RoleName, "UQ_Roles_RoleName").IsUnique();
 
                 builder.Property(e => e.RoleId).HasColumnName("RoleID");
+                builder.Property(e => e.IsSystem).HasDefaultValue(false);
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");

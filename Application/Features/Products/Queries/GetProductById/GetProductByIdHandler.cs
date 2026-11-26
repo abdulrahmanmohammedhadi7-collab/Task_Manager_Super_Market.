@@ -1,6 +1,6 @@
 ﻿using Application.Common.Models;
 using Application.DTOs;
-using Application.Interfaces.Repositories;
+using Application.Interfaces.Persistence;
 using MediatR;
 
 
@@ -17,46 +17,46 @@ namespace Application.Features.Products.Queries.GetProductById
 
         public async Task<Result<ProductDetailsDto>> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
         {
+            if (request.ProductId <= 0)
+               return Result<ProductDetailsDto>.Failure("معرف المنتج غير صالح", 400);
 
             var productDetails = await _productRepo.GetAsync(
                predicate: u => u.ProductId == request.ProductId,
 
-               selector: p => new ProductDetailsDto
-               {
-                   ProductId = p.ProductId,
-                   Name = p.Name,
-                   CategoryId = p.CategoryId,
-                   CategoryName = p.Category != null ? p.Category.Name : "غير محدد",
-                   SupplierId = p.SupplierId,
-                   SupplierName = p.Supplier != null ? p.Supplier.Name : null,
-                   TaxClassId = p.TaxClassId,
-                   TaxClassName = p.TaxClass.ClassName,
-                   MinStockLevel = p.MinStockLevel,
-                   ImagePath = p.ImagePath,
-                   IsReturnable = p.IsReturnable,
-                   IsQuickItem = p.IsQuickItem,
-                   IsActive = p.IsActive,
+               selector: p => new ProductDetailsDto(
+                               p.ProductId,
+                               p.Name,
+                               p.Category != null ? p.CategoryId : 0,
+                               p.Category != null ? p.Category.Name : "غير محدد",
+                               p.SupplierId,
+                               p.Supplier != null ? p.Supplier.Name : null,
+                               p.TaxClassId,
+                               p.TaxClass.ClassName,
+                               p.MinStockLevel,
+                               p.ImagePath,
+                               p.IsReturnable,
+                               p.IsQuickItem,
+                               p.IsActive,
 
-                   CreatedAt = p.CreatedAt,
-                   CreatedByUsername = p.CreatedByNavigation.Username,
-                   LastModified = p.LastModified,
-                   ModifiedByUsername = p.UserModifiedNavigation.Username,
-                   DeactivatedDate = p.DeactivatedDate,
-                   DeactivatedByUsername = p.DeactivatedByUser != null ? p.DeactivatedByUser.Username : null,
+                               p.CreatedAt,
+                               p.CreatedByNavigation.Username,
+                               p.LastModified,
+                               p.UserModifiedNavigation.Username,
+                               p.DeactivatedDate,
+                               p.DeactivatedByUser != null ? p.DeactivatedByUser.Username : null,
 
-
-                   Units = p.ProductUnits
-                         .Where(u => u.IsActive == true)
-                         .Select(u => new ProductUnitSummaryDto
-                         {
-                             UnitId = u.UnitId,
-                             UnitName = u.UnitName,
-                             Barcode = u.Barcode,
-                             PiecesPerUnit = u.PiecesPerUnit,
-                             CurrencySymbol = u.Currency.Symbol,
-                             SalePrice = u.SalePrice
-                         }).ToArray()
-               });
+                               p.ProductUnits
+                               .Where(u => u.IsActive)
+                               .Select(u => new ProductUnitSummaryDto(
+                                    u.UnitId,
+                                    u.UnitName,
+                                    u.Barcode,
+                                    u.PiecesPerUnit,
+                                    u.Currency.Symbol,
+                                    u.SalePrice
+                                          ))
+                                .ToArray()
+                                           ));
 
             if (productDetails == null)
                 return Result<ProductDetailsDto>.Failure("لا يمكن جلب بيانات المنتج لانه غير موجود", 404);

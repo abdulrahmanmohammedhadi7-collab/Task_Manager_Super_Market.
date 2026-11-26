@@ -2,4 +2,9 @@
 using MediatR;
 
 namespace Application.Features.Users.Commands.ChangePassword;
-public sealed record ChangePasswordCommand(string OldPassword, string NewPassword) : IRequest<Result<bool>>;
+
+public sealed record ChangePasswordCommand(
+    string CurrentPassword,
+    string NewPassword,
+    string ConfirmNewPassword
+) : IRequest<Result<bool>>;

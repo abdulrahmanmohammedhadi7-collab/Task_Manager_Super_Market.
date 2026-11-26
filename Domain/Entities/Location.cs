@@ -9,7 +9,9 @@ public partial class Location
 
     public string LocationName { get; set; } = null!;
 
-    public bool? IsActive { get; set; }
+    public string LocationType { get; set; } = null!;
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

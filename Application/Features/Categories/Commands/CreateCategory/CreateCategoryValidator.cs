@@ -1,6 +1,6 @@
 ﻿
 using FluentValidation;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
 
 namespace Application.Features.Categories.Commands.CreateCategory;
 

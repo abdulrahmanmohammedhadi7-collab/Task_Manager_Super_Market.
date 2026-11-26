@@ -10,12 +10,14 @@ namespace Inferastructure.Data.Configurations
         public void Configure(EntityTypeBuilder<PromoType> builder)
         {
 
-            
+                builder.ToTable("PromoTypes");
+
                 builder.HasKey(e => e.PromoTypeId).HasName("PK__PromoTyp__817CDB0A48EB549D");
 
-                builder.HasIndex(e => e.TypeName, "UQ__PromoTyp__D4E7DFA8A526D04F").IsUnique();
+                builder.HasIndex(e => e.TypeName, "UQ_PromoTypes_TypeName").IsUnique();
 
                 builder.Property(e => e.PromoTypeId).HasColumnName("PromoTypeID");
+                builder.Property(e => e.IsSystem).IsRequired().HasDefaultValue(false);
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");

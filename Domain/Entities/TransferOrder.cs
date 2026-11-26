@@ -11,7 +11,9 @@ public partial class TransferOrder
 
     public int ToLocationId { get; set; }
 
-    public int UserId { get; set; }
+    public string TransferNumber { get; set; } = null!;
+
+    public Guid IdempotencyKey { get; set; }
 
     public DateTime TransferDate { get; set; }
 
@@ -42,8 +44,6 @@ public partial class TransferOrder
     public virtual Location ToLocation { get; set; } = null!;
 
     public virtual ICollection<TransferDetail> TransferDetails { get; set; } = new List<TransferDetail>();
-
-    public virtual User User { get; set; } = null!;
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
 }

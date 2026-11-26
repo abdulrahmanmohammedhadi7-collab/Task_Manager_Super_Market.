@@ -1,5 +1,7 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
+using Domain.Entities;
 using MediatR;
 
 
@@ -9,14 +11,30 @@ namespace Application.Features.Categories.Commands.ReactiveCategory
     {
         private readonly ICategoryRepository _repository;
         private readonly ICurrentUserService _currentUserService;
+        private readonly ICategoryCacheService _CategoryCache;
+        private readonly IProductRepository _productRepo;
+        private readonly IDateTimeProvider _dateTime;
 
-        public ReactivateCategoryHandler(ICategoryRepository repository, ICurrentUserService currentUserService)
+
+
+
+        public ReactivateCategoryHandler(
+            ICategoryRepository repository, ICurrentUserService currentUserService,
+            ICategoryCacheService categoryCache, IProductRepository productRepo, IDateTimeProvider dateTime)
         {
             _repository = repository;
             _currentUserService = currentUserService;
+            _CategoryCache = categoryCache;
+            _productRepo = productRepo;
+            _dateTime = dateTime;
         }
         public async Task<Result<bool>> Handle(ReactivateCategoryCommand request, CancellationToken cancellationToken)
         {
+
+            int adminId = _currentUserService.UserId;
+            if (adminId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
+
             var category = await _repository.GetByIdAsync(request.CategoryId);
 
             if (category == null)
@@ -40,6 +58,15 @@ namespace Application.Features.Categories.Commands.ReactiveCategory
                 }
             }
 
+
+            bool parentHasProducts = await _productRepo.AnyAsync(
+                p => p.CategoryId == category.ParentCategoryId!.Value && p.IsActive);
+
+            if (parentHasProducts)
+                return Result<bool>.Failure(
+                    "لا يمكن إعادة تفعيل هذا القسم الفرعي لأن القسم الأب يحتوي الآن على منتجات نشطة.", 409);
+        
+
             category.IsActive = true;
             category.DeactivatedByUserId = null;
             category.DeactivatedDate = null;
@@ -48,6 +75,8 @@ namespace Application.Features.Categories.Commands.ReactiveCategory
             category.UserModified = _currentUserService.UserId;
 
             await _repository.SaveChangesAsync();
+
+            _CategoryCache.ClearCache();    
 
             return Result<bool>.Success(true);
         }

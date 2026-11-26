@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Security;
+﻿using Application.Interfaces.Services;
 using Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;

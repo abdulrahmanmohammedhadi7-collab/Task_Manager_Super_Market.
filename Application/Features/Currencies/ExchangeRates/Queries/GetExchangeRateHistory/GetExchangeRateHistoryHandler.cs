@@ -1,35 +1,39 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
+﻿using Application.Common.Models;
+using Application.DTOs;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
 
 namespace Application.Features.Currencies.ExchangeRates.Queries.GetExchangeRateHistory
 {
-    public class GetExchangeRateHistoryHandler : IRequestHandler<GetExchangeRateHistoryQuery, IReadOnlyList<ExchangeRateHistoryDto>>
+    public class GetExchangeRateHistoryHandler : IRequestHandler<GetExchangeRateHistoryQuery, Result<IReadOnlyList<ExchangeRateHistoryDto>>>
     {
         private readonly IExchangeRateRepository _repo;
         public GetExchangeRateHistoryHandler(IExchangeRateRepository repo) => _repo = repo;
 
-        public async Task<IReadOnlyList<ExchangeRateHistoryDto>> Handle(GetExchangeRateHistoryQuery request, CancellationToken cancellationToken)
+        public async Task<Result<IReadOnlyList<ExchangeRateHistoryDto>>> Handle(GetExchangeRateHistoryQuery request, CancellationToken cancellationToken)
         {
-         
-            return await _repo.GetAllAsync(
+            if (request.CurrencyId <= 0)
+                return Result<IReadOnlyList<ExchangeRateHistoryDto>>.Failure("معرّف العملة غير صالح.");
+
+            var exchangeRates = await _repo.GetAllAsync(
                  e => new ExchangeRateHistoryDto
-                 {
-                     RateId = e.RateId,
-                     CurrencyId = e.CurrencyId,
-                     CurrencyCode = e.Currency.CurrencyCode,
-                     CurrencyName = e.Currency.CurrencyName,
-                     RateToLocal = e.RateToLocal,
-                     EffectiveDate = e.EffectiveDate,
-                     IsCurrent = e.IsCurrent,
-                     CreatedByUsername = e.CreatedByNavigation.Username
-                 },
+                 (               
+                     e.RateId,
+                     e.CurrencyId,
+                     e.Currency.CurrencyCode,
+                     e.Currency.CurrencyName,
+                     e.RateToLocal,
+                     e.EffectiveDate,
+                     e.IsCurrent,
+                     e.CreatedByNavigation.Username
+                 ),
                        e => e.CurrencyId == request.CurrencyId && e.IsActive == true,
                        q => q.OrderByDescending(e => e.EffectiveDate)
+                       .ThenByDescending(e=> e.RateId));
 
-                );
+            return  Result<IReadOnlyList<ExchangeRateHistoryDto>>.Success(exchangeRates);
         }
     }
 }

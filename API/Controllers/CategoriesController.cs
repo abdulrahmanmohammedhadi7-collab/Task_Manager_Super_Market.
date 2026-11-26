@@ -1,5 +1,4 @@
-﻿using API.Requests;
-using API.Requests.Categories;
+﻿using API.Requests.Categories;
 using Application.Common.Models;
 using Application.Features.Categories.Commands.CreateCategory;
 using Application.Features.Categories.Commands.DeactivateCategory;
@@ -17,9 +16,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
-[ApiController]
 [Route("api/[controller]")]
-public class CategoriesController : ControllerBase
+public class CategoriesController : BaseApiController
 {
     private readonly IMediator _mediator;
 
@@ -35,100 +33,81 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> CreateCategory([FromBody] CreateCategoryRequest request)
     {
         var command = new CreateCategoryCommand(request.Name, request.ParentCategoryId);
-   
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-        }
+        return HandleResult(result);
 
-        return StatusCode(result.StatusCode,new { Success = true, CategoryId = result.Data, Message = result.Message}); ;
     }
 
 
-    [HttpPut("{id}")]
+    [HttpPut("{id:int}")]
     [Authorize(Policy = "UPDATE_CATEGORY")]
     public async Task<IActionResult> UpdateCategory(int id, [FromBody] UpdateCategoryRequest request)
     {
 
         var command = new UpdateCategoryCommand(id, request.Name,request.ParentCategoryId );
-
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-        }
-
-        return StatusCode(result.StatusCode, new{ Success = true, Message = result.Message });
+        return HandleResult(result);
     }
 
     [Authorize(Policy = "REACTIVATE_CATEGORY")]
-    [HttpPut("{id}/reactivate")]
+    [HttpPut("{id:int}/reactivate")]
     public async Task<IActionResult> ReactivateCategory(int id)
     {
         var command = new ReactivateCategoryCommand(id);
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-        }
-        return StatusCode(result.StatusCode, new { Success = true, Message = result.Message});
+        return HandleResult(result);
     }
 
     [Authorize(Policy = "DEACTIVATE_CATEGORY")]
-    [HttpPut("{id}/deactivate")]
+    [HttpPut("{id:int}/deactivate")]
     public async Task<IActionResult> DeactivateCategory(int id)
     {
         var command = new DeactivateCategoryCommand(id);
         var result =  await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-        }
-        return StatusCode(result.StatusCode,new { Success = true, Message = result.Message});
+        return HandleResult(result);
     }
 
     [Authorize(Policy = "GET_LEAF_CATEGORIES")]
     [HttpGet("leaf-nodes")]
     public async Task<IActionResult> GetLeafCategories()
     {
-        var categories = await _mediator.Send(new GetLeafCategoriesQuery());
-        return Ok(new { Success = true, Data = categories });
+        var result = await _mediator.Send(new GetLeafCategoriesQuery());
+          return HandleResult(result);
     }
 
     [Authorize(Policy = "GET_CATEGORY_TREE")]
     [HttpGet]
     public async Task<IActionResult> GetCategoryTree()
     {
-        var tree = await _mediator.Send(new GetCategoryTreeQuery());
-        return Ok(new { Success = true, Data = tree });
+        var result = await _mediator.Send(new GetCategoryTreeQuery());
+        return HandleResult(result);
     }
     [Authorize(Policy = "GET_ACTIVE_ROOTS")]
     [HttpGet("active/roots")]
     public async Task<IActionResult> GetActiveRoots()
     {
-        var categories = await _mediator.Send(new GetActiveRootCategoriesQuery());
-        return Ok(new { Success = true, Data = categories });
+        var result = await _mediator.Send(new GetActiveRootCategoriesQuery());
+        return HandleResult(result);
     }
 
     [Authorize(Policy = "GET_ACTIVE_SUBS")]
-    [HttpGet("{parentId}/active/subs")]
+    [HttpGet("{parentId:int}/active/subs")]
     public async Task<IActionResult> GetActiveSubs(int parentId)
     {
-        var categories = await _mediator.Send(new GetActiveSubCategoriesQuery(parentId));
-        return Ok(new { Success = true, Data = categories });
+        var result = await _mediator.Send(new GetActiveSubCategoriesQuery(parentId));
+        return HandleResult(result);
     }
 
     [Authorize(Policy = "GET_DEACTIVATED_CATEGORIES")]
     [HttpGet("deactivated")]
     public async Task<IActionResult> GetDeactivatedCategories()
     {
-        var categories = await _mediator.Send(new GetDeactivatedCategoriesQuery());
-        return Ok(new { Success = true, Data = categories });
+        var result = await _mediator.Send(new GetDeactivatedCategoriesQuery());
+        return HandleResult(result);
     }
 
     [HttpGet("{id:int}")]
@@ -136,15 +115,8 @@ public class CategoriesController : ControllerBase
     public async Task<IActionResult> GetCategoryById(int id)
     {
         var query = new GetCategoryByIdQuery(id);
-
         var result = await _mediator.Send(query);
-
-        if (!result.IsSuccess)
-        {
-            return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-        }
-
-        return StatusCode(result.StatusCode,new { Success = true, Data = result.Data, Message = result.Message });
+        return HandleResult(result);
     }
  
 

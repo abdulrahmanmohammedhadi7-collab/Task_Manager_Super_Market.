@@ -1,4 +1,4 @@
-﻿using Application.Interfaces;
+﻿using Application.Interfaces.Persistence;
 using System.Security.Claims;
 
 namespace API.Services;
@@ -36,4 +36,19 @@ public class CurrentUserService : ICurrentUserService
     }
 
     public bool IsAuthenticated => UserId > 0;
+    public bool HasRole(string roleName)
+    {
+        return _httpContextAccessor.HttpContext?.User?.IsInRole(roleName) ?? false;
+    }
+    public bool HasPermission(string permissionCode)
+    {
+        if (string.IsNullOrWhiteSpace(permissionCode))
+            return false;
+
+        // يطابق تماماً Claim("Permission", permission) في JwtProvider
+        // واستخدام StringComparison.OrdinalIgnoreCase يحميك حتى لو اختلف حرف كبير/صغير
+        return _httpContextAccessor.HttpContext?.User?.Claims
+            .Any(c => c.Type == "Permission" &&
+                      string.Equals(c.Value, permissionCode, StringComparison.OrdinalIgnoreCase)) ?? false;
+    }
 }

@@ -11,7 +11,7 @@ public partial class Register
 
     public int LocationId { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -31,7 +31,7 @@ public partial class Register
 
     public virtual Location Location { get; set; } = null!;
 
-    public virtual Period? Period { get; set; }
-
     public virtual User UserModifiedNavigation { get; set; } = null!;
+
+    public virtual ICollection<Period> Periods { get; set; } = new List<Period>();
 }

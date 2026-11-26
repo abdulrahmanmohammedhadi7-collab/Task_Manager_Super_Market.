@@ -1,5 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using MediatR;
 
 namespace Application.Features.Customers.Commands.DeactivateCustomers
@@ -8,9 +9,11 @@ namespace Application.Features.Customers.Commands.DeactivateCustomers
     {
         private readonly ICustomerRepository _CustomerRepo;
         private readonly ICurrentUserService _user;
+        private readonly IDateTimeProvider _dateTime;
 
-        public DeactivateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
-        { _CustomerRepo = repo; _user = user; }
+
+        public DeactivateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user,IDateTimeProvider dateTime)
+        { _CustomerRepo = repo; _user = user; _dateTime = dateTime; }
 
         public async Task<Result<bool>> Handle(DeactivateCustomerCommand request, CancellationToken cancellationToken)
         {
@@ -26,12 +29,13 @@ namespace Application.Features.Customers.Commands.DeactivateCustomers
             if (hasOutstandingBalance)
                 return Result<bool>.Failure("لا يمكن إيقاف هذا العميل لأن حسابه غير مصفر. يجب تسوية ديونه أو مستحقاته أولاً.");
 
+            DateTime now = _dateTime.Now;
 
             customer.IsActive = false;
             customer.DeactivatedByUserId = _user.UserId;
-            customer.DeactivatedDate = DateTime.UtcNow;
+            customer.DeactivatedDate = now;
 
-            customer.LastModified = DateTime.UtcNow;
+            customer.LastModified = now;
             customer.UserModified = _user.UserId;
 
             await _CustomerRepo.SaveChangesAsync();

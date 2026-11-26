@@ -9,13 +9,11 @@ public partial class PromotionRule
 
     public int PromoId { get; set; }
 
-    public string RuleType { get; set; } = null!;
-
     public decimal ThresholdValue { get; set; }
 
     public decimal RewardValue { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

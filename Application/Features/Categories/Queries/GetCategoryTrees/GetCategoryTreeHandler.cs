@@ -1,11 +1,12 @@
-﻿using Application.DTOs;
-using Application.Interfaces;
+﻿using Application.Common.Models;
+using Application.DTOs.Categories;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
 namespace Application.Features.Categories.Queries.GetCategoryTrees;
 
-public class GetCategoryTreeHandler : IRequestHandler<GetCategoryTreeQuery, IReadOnlyList<CategoryTreeDto>>
+public class GetCategoryTreeHandler : IRequestHandler<GetCategoryTreeQuery, Result<IReadOnlyList<CategoryTreeDto>>>
 {
     private readonly ICategoryRepository _repository;
 
@@ -14,9 +15,11 @@ public class GetCategoryTreeHandler : IRequestHandler<GetCategoryTreeQuery, IRea
         _repository = repository;
     }
 
-    public async Task<IReadOnlyList<CategoryTreeDto>> Handle(GetCategoryTreeQuery request, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<CategoryTreeDto>>> Handle(GetCategoryTreeQuery request, CancellationToken cancellationToken)
     {
-        return await _repository.GetCategoryTreeAsync();
+        var CatehoryTree = await _repository.GetCategoryTreeAsync();
+
+        return Result<IReadOnlyList<CategoryTreeDto>>.Success(CatehoryTree);
     }
 
 }

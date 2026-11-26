@@ -9,11 +9,9 @@ public partial class ExchangeRate
 
     public int CurrencyId { get; set; }
 
-    public int UserId { get; set; }
-
     public decimal RateToLocal { get; set; }
 
-    public DateTime? EffectiveDate { get; set; }
+    public DateTime EffectiveDate { get; set; }
 
     public bool IsCurrent { get; set; }
 
@@ -36,8 +34,6 @@ public partial class ExchangeRate
     public virtual Currency Currency { get; set; } = null!;
 
     public virtual User? DeactivatedByUser { get; set; }
-
-    public virtual User User { get; set; } = null!;
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
 }

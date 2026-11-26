@@ -13,6 +13,19 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasKey(e => e.TransferId).HasName("PK__Transfer__95490171B076AD92");
 
+                builder.HasIndex(e => e.TransferNumber, "UQ_TransferOrders_TransferNumber")
+                   .IsUnique();
+
+                builder.HasIndex(e => e.IdempotencyKey, "IX_TransferOrders_IdempotencyKey")
+                   .IsUnique();
+
+                builder.HasIndex(e => e.TransferDate, "IX_TransferOrders_TransferDate")
+                   .IsDescending();
+
+                builder.HasIndex(e => e.FromLocationId, "IX_TransferOrders_FromLocationID");
+
+                builder.HasIndex(e => e.ToLocationId, "IX_TransferOrders_ToLocationID");
+
                 builder.Property(e => e.TransferId).HasColumnName("TransferID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
@@ -28,7 +41,13 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.TransferDate)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-                builder.Property(e => e.UserId).HasColumnName("UserID");
+
+                builder.Property(e => e.TransferNumber)
+                       .HasMaxLength(50)
+                       .IsRequired();
+
+                builder.Property(e => e.IdempotencyKey)
+                       .IsRequired();
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TransferOrderCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
@@ -49,10 +68,6 @@ namespace Inferastructure.Data.Configurations
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK__TransferO__ToLoc__37C5420D");
 
-                builder.HasOne(d => d.User).WithMany(p => p.TransferOrderUsers)
-                    .HasForeignKey(d => d.UserId)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
-                    .HasConstraintName("FK__TransferO__UserI__38B96646");
 
                 builder.HasOne(d => d.UserModifiedNavigation).WithMany(p => p.TransferOrderUserModifiedNavigations)
                     .HasForeignKey(d => d.UserModified)

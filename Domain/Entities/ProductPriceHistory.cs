@@ -19,11 +19,13 @@ public partial class ProductPriceHistory
 
     public int CurrencyId { get; set; }
 
-    public bool? IsCurrent { get; set; }
+    public bool IsCurrent { get; set; }
 
-    public bool? IsActive { get; set; }
+    public bool IsActive { get; set; }
 
-    public DateTime? ChangeDate { get; set; }
+    public DateTime ChangeDate { get; set; }
+
+    public DateTime? EndDate { get; set; }
 
     public int? UserId { get; set; }
 

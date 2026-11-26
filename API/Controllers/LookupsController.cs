@@ -1,5 +1,4 @@
 ﻿using Application.Features.Lookups.Queries.GetAccountTypes;
-using Application.Features.Lookups.Queries.GetEventTypes;
 using Application.Features.Lookups.Queries.GetOrderStatuses;
 using Application.Features.Lookups.Queries.GetOrderTypes;
 using Application.Features.Lookups.Queries.GetPaymentStatuses;
@@ -57,15 +56,6 @@ public class LookupsController : ControllerBase
         var query = new GetAccountTypeQuery();
         var result = await _mediator.Send(query);
         return Ok(new { Success = true, Data = result, Message = "تم جلب أنواع الحسابات بنجاح." });
-    }
-
-    // 5️⃣ أنواع أحداث الوردية (فتح درج، إغلاق...)
-    [HttpGet("event-types")]
-    public async Task<IActionResult> GetEventTypes()
-    {
-        var query = new GetEventTypeQuery();
-        var result = await _mediator.Send(query);
-        return Ok(new { Success = true, Data = result, Message = "تم جلب أنواع الأحداث بنجاح." });
     }
 
     // 6️⃣ أنواع העروض (خصم، باقة...)

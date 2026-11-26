@@ -1,6 +1,7 @@
-﻿using Application.Interfaces;
-using Application.Interfaces.Repositories;
-using Application.Interfaces.Security;
+﻿using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
+using Application.Services;
+using Infrastructure.Persistence.Repositories;
 using Inferastructure.Data;
 using Inferastructure.Repositories;
 using Inferastructure.Services;
@@ -9,12 +10,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens; 
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace Inferastructure.DependencyInjection
 {
@@ -64,6 +61,17 @@ namespace Inferastructure.DependencyInjection
 
 
 
+
+            // تفعيل الـ MemoryCache في הـ ASP.NET Core
+            services.AddMemoryCache();
+            // تسجيل خدمات הـ Cache
+            services.AddScoped<IExchangeRateCacheService, ExchangeRateCacheService>();
+            services.AddScoped<ITaxCacheService, TaxCacheService>();
+            services.AddScoped<ICategoryCacheService, CategoryCacheService>();
+            services.AddScoped<ISettingsCacheService, SettingsCacheService>();
+
+
+
             // ربط الـ Interfaces بتنفيذاتها الفعلية.
             // عند طلب Interface داخل أي Handler أو Service، يستخدم الـ DI هذه التسجيلات
             services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
@@ -76,9 +84,22 @@ namespace Inferastructure.DependencyInjection
             services.AddScoped<ISupplierRepository, SupplierRepository>();
             services.AddScoped<ICustomerRepository, CustomerRepository>();
             services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
-            services.AddScoped<IPermissionGroupRepository, PermissionGroupRepository>();
             services.AddScoped<IOpeningBalanceRepository, OpeningBalanceRepository>();
-           
+            services.AddScoped<IUnitOfWork, UnitOfWorkRepository>();
+            services.AddScoped<IPromotionService, PromotionService>();
+            services.AddScoped<IOrderQueries, OrderQueries>();
+            services.AddScoped<ISequenceGenerator, SequenceGenerator>();
+            services.AddScoped<IPromotionCacheService, PromotionCacheService>();
+            services.AddScoped<IFinancialAccountRepository, FinancialAccountRepository>();
+            services.AddScoped<IPeriodRepository, PeriodRepository>();
+            services.AddScoped<ITransferOrderRepository, TransferOrderRepository>();
+            services.AddScoped<IPromotionRepository, PromotionRepository>();
+            services.AddScoped<IPurchaseInvoiceRepository, PurchaseInvoiceRepository>();
+            services.AddScoped<IPurchasePricingService, PurchasePricingService>();
+            services.AddScoped<IPurchasePaymentService, PurchasePaymentService>();
+            services.AddScoped<IPaymentBatchRepository, PaymentBatchRepository>();
+            services.AddScoped<IInventoryRepository, InventoryRepository>();
+            services.AddScoped<ICashTransactionRepository, CashTransactionRepository>();
             return services;
         }
     }

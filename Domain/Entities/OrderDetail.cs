@@ -13,29 +13,39 @@ public partial class OrderDetail
 
     public int UnitId { get; set; }
 
-    public decimal Quantity { get; set; }
+    public decimal PiecesPerUnitSnapshot { get; set; }
 
-    public decimal DamagedQuantity { get; set; }
+    public int CurrencyId { get; set; }
+
+    public int TaxClassId { get; set; }
+
+    public int? PromoId { get; set; }
+
+    public decimal Quantity { get; set; }
 
     public decimal UnitPrice { get; set; }
 
-    public int CurrencyId { get; set; }
+    public decimal UnitCostSnapshot { get; set; }
 
     public decimal ExchangeRate { get; set; }
 
     public bool IsFreeItem { get; set; }
 
-    public int? PromoId { get; set; }
-
     public decimal DiscountAmount { get; set; }
 
-    public decimal TaxPercentage { get; set; }
+    public string TaxTypeSnapshot { get; set; } = null!;// 'PERCENTAGE', 'FIXED', 'EXEMPT'
 
-    public decimal? TaxAmountYer { get; set; }
+    public decimal TaxValueSnapshot { get; set; }
 
-    public decimal? SubTotalBaseYer { get; set; }
+    public bool IsReturnableSnapshot { get; set; } = true;
 
-    public bool? IsActive { get; set; }
+    public decimal TaxAmountYer { get; set; }
+
+    public decimal SubTotalBaseYer { get; set; }
+
+    public decimal ProfitAmountYER { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -55,11 +65,7 @@ public partial class OrderDetail
 
     public virtual User? DeactivatedByUser { get; set; }
 
-    public virtual ICollection<OrderDetail> InverseOriginalOrderDetail { get; set; } = new List<OrderDetail>();
-
     public virtual Order Order { get; set; } = null!;
-
-    public virtual ICollection<OrderReturnItem> OrderReturnItems { get; set; } = new List<OrderReturnItem>();
 
     public virtual OrderDetail? OriginalOrderDetail { get; set; }
 
@@ -67,5 +73,13 @@ public partial class OrderDetail
 
     public virtual ProductUnit Unit { get; set; } = null!;
 
+    public virtual TaxClass TaxClass { get; set; } = null!;
+
     public virtual User UserModifiedNavigation { get; set; } = null!;
+
+    public virtual ICollection<OrderDetail> InverseOriginalOrderDetail { get; set; } = new List<OrderDetail>();
+
+    public virtual ICollection<OrderReturnItem> OrderReturnItems { get; set; } = new List<OrderReturnItem>();
+
+   
 }

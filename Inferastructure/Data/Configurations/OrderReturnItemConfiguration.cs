@@ -10,15 +10,26 @@ namespace Inferastructure.Data.Configurations
         public void Configure(EntityTypeBuilder<OrderReturnItem> builder)
         {
 
-           
+                builder.ToTable("OrderReturnItems");
                 builder.HasKey(e => e.ReturnItemId).HasName("PK__OrderRet__8D87CD1AFAB1F35D");
 
-                builder.ToTable(tb => tb.HasTrigger("TRG_ValidateOrderReturnItems"));
+
+                builder.HasIndex(e => new { e.ReturnId, e.OrderDetailId })
+                    .IsUnique()
+                    .HasDatabaseName("UQ_OrderReturnItems_Return_OrderDetail")
+                    .HasFilter("[IsActive] = 1");
+
+                builder.HasIndex(e => e.OrderDetailId)
+                     .HasDatabaseName("IX_OrderReturnItems_OrderDetailID")
+                     .HasFilter("[IsActive] = 1");
 
                 builder.Property(e => e.ReturnItemId).HasColumnName("ReturnItemID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
+
+                builder.Property(e => e.DamagedQuantity).HasColumnType("decimal(18, 3)").HasDefaultValue(0).IsRequired();
+                    builder.Property(e => e.SubTotalRefundYer).HasColumnName("SubTotalRefundYER").HasColumnType("decimal(18, 2)");
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.IsActive).HasDefaultValue(true);

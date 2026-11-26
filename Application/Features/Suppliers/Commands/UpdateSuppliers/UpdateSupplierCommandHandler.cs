@@ -1,5 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
@@ -12,13 +13,16 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
         private readonly ISupplierRepository _repository;
         private readonly ICurrentUserService _currentUserService;
         private readonly IGenericRepository<Currency> _currencyRepo;
+        private readonly IDateTimeProvider _dateTime;
+
 
         public UpdateSupplierCommandHandler(
-            ISupplierRepository repository, IGenericRepository<Currency> currencyRepo,ICurrentUserService currentUserService)
+            ISupplierRepository repository, IGenericRepository<Currency> currencyRepo,ICurrentUserService currentUserService, IDateTimeProvider dateTime )
         {
             _repository = repository;
             _currentUserService = currentUserService;
             _currencyRepo = currencyRepo;
+            _dateTime = dateTime;
         }
 
         public async Task<Result<bool>> Handle(UpdateSupplierCommand request, CancellationToken cancellationToken)
@@ -46,7 +50,7 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
             supplier.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
             supplier.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
             supplier.DefaultCurrencyId = request.DefaultCurrencyId;
-            supplier.LastModified = DateTime.UtcNow;
+            supplier.LastModified = _dateTime.Now;
             supplier.UserModified = _currentUserService.UserId;
 
 

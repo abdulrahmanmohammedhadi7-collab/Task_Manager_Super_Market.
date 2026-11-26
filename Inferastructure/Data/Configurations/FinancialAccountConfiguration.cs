@@ -22,7 +22,6 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-                builder.Property(e => e.CurrentBalance).HasColumnType("decimal(18, 2)");
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);

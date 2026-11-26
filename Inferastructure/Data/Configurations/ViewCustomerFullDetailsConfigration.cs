@@ -13,7 +13,7 @@ namespace Infrastructure.Data.Configurations
 
             builder.ToView("View_CustomerFullDetails");
 
-            builder.Property(x => x.CustomerID)
+            builder.Property(x => x.CustomerId)
                 .HasColumnName("CustomerID");
 
             builder.Property(x => x.Name)
@@ -37,7 +37,7 @@ namespace Infrastructure.Data.Configurations
             builder.Property(x => x.UserModified)
                 .HasColumnName("UserModified");
 
-            builder.Property(x => x.DeactivatedByUserID)
+            builder.Property(x => x.DeactivatedByUserId)
                 .HasColumnName("DeactivatedByUserID");
 
             builder.Property(x => x.DeactivatedDate)

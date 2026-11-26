@@ -1,4 +1,4 @@
-﻿using API._ٌRequests;
+﻿using API.Requests.Products;
 using Application.Features.Products.Commands.CreateProducts;
 using Application.Features.Products.Commands.DeactivateProducts;
 using Application.Features.Products.Commands.ReactiveateProducts;
@@ -8,6 +8,7 @@ using Application.Features.Products.ProductUnits.Commands.DeactivateProductUnite
 using Application.Features.Products.ProductUnits.Commands.RaactiveProductUnit;
 using Application.Features.Products.ProductUnits.Commands.UpdateProductUnit;
 using Application.Features.Products.ProductUnits.Queries.GetUnitByBarcode;
+using Application.Features.Products.ProductUnits.Queries.GetUnitPriceHistories;
 using Application.Features.Products.ProductUnits.Queries.GetUnitsProductById;
 using Application.Features.Products.Queries.GetLowStockProducts;
 using Application.Features.Products.Queries.GetProductById;
@@ -20,8 +21,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace API.Controllers
 {
     [Route("api/[controller]")]
-    [ApiController]
-    public class ProductsController : ControllerBase
+    public class ProductsController : BaseApiController
     {
         private readonly IMediator _mediator;
         public ProductsController(IMediator mediator) => _mediator = mediator;
@@ -32,11 +32,23 @@ namespace API.Controllers
         [Authorize(Policy = "CREATE_PRODUCT")]
         public async Task<IActionResult> CreateProduct([FromBody] CreateProductRequest request)
         {
-            var command = new CreateProductCommand(request.Name, request.CategoryId, request.SupplierId, request.TaxClassId, request.MinStockLevel, request.ImagePath, request.IsReturnable, request.IsQuickItem);
+            var units = request.Units
+                .Select(u => new CreateProductInitialUnitDto(
+                    u.UnitName,u.Barcode,u.PiecesPerUnit,
+                    u.CurrencyId,u.SalePrice,u.InitialCostYER
+                ))
+                .ToList();
+
+            var command = new CreateProductCommand(
+                request.Name,request.CategoryId,request.SupplierId,
+                request.TaxClassId,request.MinStockLevel,request.ImagePath,
+                request.IsReturnable, request.IsQuickItem, units
+            );
+
             var result = await _mediator.Send(command);
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data, Message = result.Message });
+            return HandleResult(result);
+
         }
 
         [HttpPut("{id:int}")]
@@ -46,8 +58,8 @@ namespace API.Controllers
             var command = new UpdateProductCommand(id, request.Name, request.CategoryId, request.SupplierId, request.TaxClassId, request.MinStockLevel, request.ImagePath, request.IsReturnable, request.IsQuickItem);
             var result = await _mediator.Send(command);
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+            return HandleResult(result);
+
         }
 
         [HttpPut("{id:int}/deactivate")]
@@ -57,8 +69,8 @@ namespace API.Controllers
             var command = new DeactivateProductCommand(id);
             var result = await _mediator.Send(command);
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+            return HandleResult(result);
+
         }
 
         [HttpPut("{id:int}/reactivate")]
@@ -68,8 +80,8 @@ namespace API.Controllers
             var command = new ReactivateProductCommand(id);
             var result = await _mediator.Send(command);
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+            return HandleResult(result);
+
         }
 
         [HttpGet("{id:int}")]
@@ -78,8 +90,8 @@ namespace API.Controllers
         {
             var result = await _mediator.Send(new GetProductByIdQuery(id));
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data, Message = result.Message });
+            return HandleResult(result);
+
         }
 
         [HttpGet("search")]
@@ -88,7 +100,7 @@ namespace API.Controllers
         {
             var query = new LoadAndSearchProductsQuery(request.SearchTerm, request.CategoryId , request.SupplierId, request.IsActive, request.PageNumber, request.PageSize);
             var result = await _mediator.Send(query);
-            return Ok(new { Success = true, Data = result, Message = "تم البحث بنجاح." });
+            return HandleResult(result);
         }
 
         [HttpGet("quick-items")]
@@ -96,7 +108,7 @@ namespace API.Controllers
         public async Task<IActionResult> GetQuickItems()
         {
             var result = await _mediator.Send(new GetQuickItemsQuery());
-            return Ok(new { Success = true, Data = result });
+            return HandleResult(result);
         }
 
         [HttpGet("low-stock")]
@@ -104,31 +116,29 @@ namespace API.Controllers
         public async Task<IActionResult> GetLowStock()
         {
             var result = await _mediator.Send(new GetLowStockProductsQuery());
-            return Ok(new { Success = true, Data = result, Message = "تم جلب تقرير النواقص بنجاح." });
+            return HandleResult(result);
         }
 
-       // ================== Product Units (وحدات المنتج) ==================
+        // ================== Product Units (وحدات المنتج) ==================
 
         [HttpPost("{productId:int}/units")]
         [Authorize(Policy = "CREATE_PRODUCT_UNIT")]
-        public async Task<IActionResult> CreateProductUnit(int productId, [FromBody] CreateUnitRequest request)
+        public async Task<IActionResult> CreateProductUnit(int productId, [FromBody] CreateProductUnitRequest request)
         {
             var command = new CreateProductUnitCommand(productId, request.UnitName, request.Barcode, request.PiecesPerUnit, request.CurrencyId, request.SalePrice);
             var result = await _mediator.Send(command);
+            return HandleResult(result);
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Data = result.Data, Message = result.Message });
         }
 
         [HttpPut("{productId:int}/units/{unitId:int}")]
         [Authorize(Policy = "UPDATE_PRODUCT_UNIT")]
-        public async Task<IActionResult> UpdateProductUnit(int productId, int unitId, [FromBody] UpdateUnitRequest request)
+        public async Task<IActionResult> UpdateProductUnit(int productId, int unitId, [FromBody] Requests.Products.UpdateProductUnitRequest request)
         {
             var command = new UpdateProductUnitCommand(unitId, productId, request.UnitName, request.Barcode, request.PiecesPerUnit, request.CurrencyId, request.SalePrice);
             var result = await _mediator.Send(command);
+            return HandleResult(result);
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
         }
 
         [HttpPut("units/{unitId:int}/deactivate")] // 💡 لا نحتاج ProductId כאن لأن الـ UnitId كافٍ להـ Soft Delete
@@ -137,8 +147,8 @@ namespace API.Controllers
         {
             var result = await _mediator.Send(new DeactivateProductUnitCommand(unitId));
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+             return HandleResult(result);
+
         }
 
         [HttpPut("units/{unitId:int}/reactivate")]
@@ -147,8 +157,8 @@ namespace API.Controllers
         {
             var result = await _mediator.Send(new ReactivateProductUnitCommand(unitId));
 
-            if (!result.IsSuccess) return StatusCode(result.StatusCode, new { Success = false, Message = result.ErrorMessage });
-            return StatusCode(result.StatusCode, new { Success = true, Message = result.Message });
+            return HandleResult(result);
+
         }
 
         [HttpGet("{productId:int}/units")]
@@ -156,7 +166,7 @@ namespace API.Controllers
         public async Task<IActionResult> GetUnitsByProductId(int productId)
         {
             var result = await _mediator.Send(new GetUnitsByProductIdQuery(productId));
-            return Ok(new { Success = true, Data = result, Message = "تم جلب وحدات المنتج بنجاح." });
+            return HandleResult(result);
         }
 
         [HttpGet("barcode/{barcode}")]
@@ -164,8 +174,23 @@ namespace API.Controllers
         public async Task<IActionResult> GetUnitsByBarcode(string barcode)
         {
             var result = await _mediator.Send(new GetUnitByBarcodeQuery(barcode));
-            return Ok(new { Success = true, Data = result, Message = "تم العثور على المنتج بنجاح." });
+            return HandleResult(result);
         }
+
+
+        [HttpGet("units/{unitId:int}/price-history")]
+        public async Task<IActionResult> GetUnitPriceHistory(int unitId)
+        {
+            var query = new GetUnitPriceHistoryQuery(unitId);
+
+            var result = await _mediator.Send(query);
+
+            return HandleResult(result);
+
+        }
+
+
+
 
     }
 }

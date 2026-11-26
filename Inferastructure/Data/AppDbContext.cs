@@ -17,6 +17,12 @@ public class AppDbContext : DbContext
     {
     }
 
+    public virtual DbSet<PromotionItem> PromotionItems { get; set; }
+
+    public virtual DbSet<PaymentBatch> PaymentBatches { get; set; }
+
+    public virtual DbSet<PaymentAllocation> PaymentAllocations { get; set; }
+
     public virtual DbSet<AccountType> AccountTypes { get; set; }
 
     public virtual DbSet<CashTransaction> CashTransactions { get; set; }
@@ -26,8 +32,6 @@ public class AppDbContext : DbContext
     public virtual DbSet<Currency> Currencies { get; set; }
 
     public virtual DbSet<Customer> Customers { get; set; }
-
-    public virtual DbSet<EventType> EventTypes { get; set; }
 
     public virtual DbSet<ExchangeRate> ExchangeRates { get; set; }
 
@@ -60,8 +64,6 @@ public class AppDbContext : DbContext
     public virtual DbSet<PaymentStatus> PaymentStatuses { get; set; }
 
     public virtual DbSet<Period> Periods { get; set; }
-
-    public virtual DbSet<PeriodEvent> PeriodEvents { get; set; }
 
     public virtual DbSet<Permission> Permissions { get; set; }
 
@@ -117,11 +119,15 @@ public class AppDbContext : DbContext
 
     public virtual DbSet<ViewInventoryValuation> ViewInventoryValuations { get; set; }
 
-    public virtual DbSet<ViewPurchaseInvoicesCalculated> ViewPurchaseInvoicesCalculateds { get; set; }
-
     public DbSet<ViewSupplierFullDetails> ViewSupplierFullDetails { get; set; }
 
+    public virtual DbSet<ViewSupplierOutstandingInvoice> ViewSupplierOutstandingInvoices { get; set; }
+
     public DbSet<ViewCustomerFullDetails> ViewCustomerFullDetails { get; set; }
+
+    public DbSet<View_CustomerOutstandingInvoices> View_CustomerOutstandingInvoices { get; set; }
+
+    public virtual DbSet<ViewFinancialAccountDetail> ViewFinancialAccountDetails { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

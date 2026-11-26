@@ -10,6 +10,7 @@ namespace Inferastructure.Data.Configurations
         public void Configure(EntityTypeBuilder<OrderDetail> builder)
         {
 
+                builder.ToTable("OrderDetails");
 
                 builder.HasKey(e => e.OrderDetailId).HasName("PK__OrderDet__D3B9D30CE8CE9204");
 
@@ -23,15 +24,16 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
+                builder.Property(od => od.IsReturnableSnapshot).IsRequired().HasDefaultValue(true);
                 builder.Property(e => e.CurrencyId).HasColumnName("CurrencyID");
-                builder.Property(e => e.DamagedQuantity).HasColumnType("decimal(18, 3)");
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.DiscountAmount).HasColumnType("decimal(18, 4)");
                 builder.Property(e => e.ExchangeRate)
                     .HasDefaultValue(1m)
                     .HasColumnType("decimal(18, 4)");
-                builder.Property(e => e.IsActive).HasDefaultValue(true);
+                builder.Property(e => e.PiecesPerUnitSnapshot).HasColumnType("decimal(18, 3)").HasDefaultValue(1).IsRequired();
+                builder.Property(e => e.IsActive).HasDefaultValue(true).IsRequired(true);
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
@@ -39,16 +41,30 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.OriginalOrderDetailId).HasColumnName("OriginalOrderDetailID");
                 builder.Property(e => e.PromoId).HasColumnName("PromoID");
                 builder.Property(e => e.Quantity).HasColumnType("decimal(18, 3)");
-                builder.Property(e => e.SubTotalBaseYer)
-                    .HasComputedColumnSql("(CONVERT([decimal](18,2),([Quantity]*[UnitPrice]-[DiscountAmount])*[ExchangeRate]+((([Quantity]*[UnitPrice]-[DiscountAmount])*[ExchangeRate])*[TaxPercentage])/(100)))", true)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("SubTotalBaseYER");
-                builder.Property(e => e.TaxAmountYer)
-                    .HasComputedColumnSql("(CONVERT([decimal](18,2),((([Quantity]*[UnitPrice]-[DiscountAmount])*[ExchangeRate])*[TaxPercentage])/(100)))", true)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("TaxAmountYER");
-                builder.Property(e => e.TaxPercentage).HasColumnType("decimal(5, 2)");
-                builder.Property(e => e.UnitId).HasColumnName("UnitID");
+                builder.Property(e => e.UnitCostSnapshot).HasColumnType("decimal(18,4)").HasDefaultValue(0);
+                builder.Property(e => e.TaxAmountYer).HasColumnType("decimal(18,2)").HasDefaultValue(0);
+                builder.Property(e => e.SubTotalBaseYer).HasColumnType("decimal(18,2)").HasDefaultValue(0);
+                builder.Property(e => e.ProfitAmountYER).HasColumnType("decimal(18,2)").HasDefaultValue(0);
+
+                builder.Property(e => e.TaxTypeSnapshot).IsRequired().HasMaxLength(20);
+
+                builder.Property(e => e.TaxValueSnapshot).HasColumnType("decimal(18,4)");
+
+            // 🌟 إخبار EF Core أن هذه الأعمدة محسوبة في SQL Server 
+            // لكي لا يرسل قيمة להا ويقرأها आلياً بعد הـ SaveChanges
+            builder.Property(e => e.TaxAmountYer)
+                .HasColumnType("decimal(18,2)")
+                .ValueGeneratedOnAddOrUpdate(); // 🌟 السحر כאن
+
+            builder.Property(e => e.SubTotalBaseYer)
+                .HasColumnType("decimal(18,2)")
+                .ValueGeneratedOnAddOrUpdate(); // 🌟
+
+            // 🌟 ضبط العلاقة החדيدة مع فئة الضريبة
+            builder.HasOne(d => d.TaxClass)
+                .WithMany() // افتراضياً אין List בـ TaxClass
+                .HasForeignKey(d => d.TaxClassId)
+                .OnDelete(DeleteBehavior.Restrict); builder.Property(e => e.UnitId).HasColumnName("UnitID");
                 builder.Property(e => e.UnitPrice).HasColumnType("decimal(18, 4)");
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.OrderDetailCreatedByNavigations)
@@ -78,7 +94,12 @@ namespace Inferastructure.Data.Configurations
                     .HasForeignKey(d => d.PromoId)
                     .HasConstraintName("FK__OrderDeta__Promo__4AD81681");
 
-                builder.HasOne(d => d.Unit).WithMany(p => p.OrderDetails)
+                builder.HasOne(e => e.OriginalOrderDetail)
+                .WithMany(o => o.InverseOriginalOrderDetail)
+                .HasForeignKey(e => e.OriginalOrderDetailId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+               builder.HasOne(d => d.Unit).WithMany(p => p.OrderDetails)
                     .HasForeignKey(d => d.UnitId)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK__OrderDeta__UnitI__46136164");

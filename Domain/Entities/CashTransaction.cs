@@ -1,81 +1,88 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace Domain.Entities;
-
-public partial class CashTransaction
+namespace Domain.Entities
 {
-    public int TransactionId { get; set; }
+    public class CashTransaction
+    {
+        public int TransactionId { get; set; }
 
-    public int PeriodId { get; set; }
+        // 🌟 الارتباطات الأساسية 
+        public int? PeriodId { get; set; }
+        public int? PaymentBatchId { get; set; } // الإضافة الجديدة (يسمح بالـ Null للعمليات القديمة)
+        public Guid? TransferGroupId { get; set; }
 
-    public int UserId { get; set; }
+        public DateTime TransactionDate { get; set; }
+        public string? Notes { get; set; }
 
-    public int CurrencyId { get; set; }
+        // 🌟 تفاصيل الدفع (التوجيه المالي)
+        public int CurrencyId { get; set; }
+        public int MethodId { get; set; }
+        public int AccountId { get; set; }
 
-    public int MethodId { get; set; }
+        public string? ReferenceNumber { get; set; } 
 
-    public int AccountId { get; set; }
+        // 🌟 المبالغ المالية
+        public decimal OriginalAmount { get; set; }
+        public decimal ExchangeRateUsed { get; set; }
 
-    public int? SupplierId { get; set; }
+        // (عمود AmountYER لا يوضع כאن אם كان PERSISTED Computed Column في الداتا بيز، 
+        // أو يوضع كـ Property لا تملك Set إذا أردت קراءته רק).
+        public decimal AmountYer { get; set; }
 
-    public int? CustomerId { get; set; }
+        // 🌟 تصنيف الحركة
+        public string TransactionType { get; set; } = null!; // SALE, EXPENSE, CHANGE...
+        public string CashFlowDirection { get; set; } = null!; // IN, OUT, TRANSFER
+        public bool IsIncome { get; set; } // 1 = IN, 0 = OUT
 
-    public int? ExpenseCategoryId { get; set; }
+        // ==========================================
+        // 🌟 مصادر العملية (The Sources) 
+        // (يجب أن يعبأ واحد منها فقط)
+        // ==========================================
+        public int? SupplierId { get; set; }
+        public int? CustomerId { get; set; }
+        public int? ExpenseCategoryId { get; set; }
+        public int? OrderId { get; set; }
+        public int? PurchaseInvoiceId { get; set; }
+        public int? OrderReturnId { get; set; }
+        public int? PurchaseReturnId { get; set; }
+        public int? TransferId { get; set; }
 
-    public int? OrderId { get; set; }
+        public bool IsActive { get; set; }
 
-    public string TransactionType { get; set; } = null!;
+        // أعمدة התتبع (Audit)
+        public DateTime CreatedAt { get; set; }
+        public int CreatedBy { get; set; }
+        public DateTime LastModified { get; set; }
+        public int UserModified { get; set; }
+        public int? DeactivatedByUserId { get; set; }
+        public DateTime? DeactivatedDate { get; set; }
 
-    public bool IsIncome { get; set; }
+        // ==========================================
+        // العلاقات (Navigation Properties)
+        // ==========================================
+        public virtual Period? Period { get; set; } = null!;
+        public virtual PaymentBatch? PaymentBatch { get; set; }
+        public virtual Currency Currency { get; set; } = null!;
+        public virtual PaymentMethod PaymentMethod { get; set; } = null!;
+        public virtual FinancialAccount Account { get; set; } = null!;
 
-    public decimal OriginalAmount { get; set; }
+        // علاقات المصادر
+        public virtual Supplier? Supplier { get; set; }
+        public virtual Customer? Customer { get; set; }
+        public virtual ExpenseCategory? ExpenseCategory { get; set; }
+        public virtual Order? Order { get; set; }
+        public virtual PurchaseInvoice? PurchaseInvoice { get; set; } 
+        public virtual OrderReturn? OrderReturn { get; set; }
+        public virtual PurchaseReturn? PurchaseReturn { get; set; }
+        public virtual TransferOrder? TransferOrder { get; set; }
 
-    public decimal ExchangeRateUsed { get; set; }
+        // التتبع
+        public virtual User CreatedByUser { get; set; } = null!;
+        public virtual User UserModifiedByUser { get; set; } = null!;
+        public virtual User? DeactivatedByUser { get; set; }
 
-    public decimal? AmountYer { get; set; }
-
-    public string? TransferReference { get; set; }
-
-    public DateTime? TransactionDate { get; set; }
-
-    public string? Notes { get; set; }
-
-    public bool? IsActive { get; set; }
-
-    public DateTime? CreatedAt { get; set; }
-
-    public int CreatedBy { get; set; }
-
-    public DateTime? LastModified { get; set; }
-
-    public int UserModified { get; set; }
-
-    public int? DeactivatedByUserId { get; set; }
-
-    public DateTime? DeactivatedDate { get; set; }
-
-    public virtual FinancialAccount Account { get; set; } = null!;
-
-    public virtual User CreatedByNavigation { get; set; } = null!;
-
-    public virtual Currency Currency { get; set; } = null!;
-
-    public virtual Customer? Customer { get; set; }
-
-    public virtual User? DeactivatedByUser { get; set; }
-
-    public virtual ExpenseCategory? ExpenseCategory { get; set; }
-
-    public virtual PaymentMethod Method { get; set; } = null!;
-
-    public virtual Order? Order { get; set; }
-
-    public virtual Period Period { get; set; } = null!;
-
-    public virtual Supplier? Supplier { get; set; }
-
-    public virtual User User { get; set; } = null!;
-
-    public virtual User UserModifiedNavigation { get; set; } = null!;
+        // 🌟 الجدول الجديد الذي يعتمد עלى هذا السند 
+        public virtual ICollection<PaymentAllocation> PaymentAllocations { get; set; } = new List<PaymentAllocation>();
+    }
 }

@@ -1,6 +1,6 @@
 ﻿using Application.Common.Models;
 using Application.DTOs;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
@@ -18,20 +18,25 @@ namespace Application.Features.Products.ProductUnits.Queries.GetUnitByBarcode
 
         public async Task<Result<ProductUnitDto>> Handle(GetUnitByBarcodeQuery request, CancellationToken cancellationToken)
         {
-            var unitDto = await _repo.GetAsync(
-                    predicate: u => u.Barcode == request.Barcode && u.IsActive == true,
-                    selector: u => new ProductUnitDto
-                    {
-                        UnitId = u.UnitId,
-                        ProductId = u.ProductId,
-                        ProductName = u.Product.Name,
-                        UnitName = u.UnitName,
-                        Barcode = u.Barcode,
-                        PiecesPerUnit = u.PiecesPerUnit,
-                        CurrencySymbol = u.Currency.Symbol,
-                        SalePrice = u.SalePrice
+            if (string.IsNullOrWhiteSpace(request.Barcode))
+                return Result<ProductUnitDto>.Failure("الباركود مطلوب.", 400);
 
-                    });
+            string cleanBarcode = request.Barcode.Trim();
+
+            var unitDto = await _repo.GetAsync(
+                    predicate: u => u.Barcode == cleanBarcode && u.IsActive && u.Product.IsActive,
+                    selector: u => new ProductUnitDto
+                    (
+                        u.UnitId,
+                        u.ProductId,
+                        u.Product.Name,
+                        u.UnitName,
+                        u.Barcode,
+                        u.PiecesPerUnit,
+                        u.Currency.Symbol,
+                        u.SalePrice
+
+                    ));
 
 
             if (unitDto == null)

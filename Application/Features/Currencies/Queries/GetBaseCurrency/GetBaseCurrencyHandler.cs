@@ -1,6 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.DTOs;
-using Application.Interfaces;
+using Application.DTOs.Currencies;
+using Application.Interfaces.Persistence;
 using Domain.Entities;
 using MediatR;
 
@@ -22,15 +22,15 @@ namespace Application.Features.Currencies.Queries.GetBaseCurrency
                 predicate: c => c.IsBase == true,
                 
                 selector: u => new CurrencyDto
-                {
-                    CurrencyId = u.CurrencyId,
-                    CurrencyCode = u.CurrencyCode,
-                    CurrencyName = u.CurrencyName,
-                    Symbol = u.Symbol,
-                    IsBase = u.IsBase,
-                    IsActive = u.IsActive
+                (
+                    u.CurrencyId,
+                    u.CurrencyCode,
+                    u.CurrencyName,
+                    u.Symbol,
+                    u.IsBase,
+                    u.IsActive
 
-                });
+                ));
 
             if (baseCurrency == null)
               return Result<CurrencyDto>.Failure("لا توجد عملة أساسية مُعرفة في النظام! يرجى مراجعة الإدارة.",404);

@@ -15,18 +15,25 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.UnitId, "IX_PurchaseInvoiceDetails_UnitID");
 
-                builder.Property(e => e.DetailId).HasColumnName("DetailID");
+               builder.HasIndex(e => new { e.InvoiceId, e.UnitId, e.ExpiryDate }, "UQ_PID_Invoice_Unit_Expiry")
+                      .IsUnique()
+                      .HasFilter("([IsActive]=(1))");
+
+            builder.Property(e => e.DetailId).HasColumnName("DetailID");
                 builder.Property(e => e.BonusQuantity).HasColumnType("decimal(18, 3)");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-                builder.Property(e => e.CurrencyId).HasColumnName("CurrencyID");
+
+                builder.Property(e => e.PiecesPerUnitSnapshot).HasColumnType("decimal(18, 3)").HasDefaultValue(1m);
+                builder.Property(e => e.TaxAmountOriginal).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+                builder.Property(e => e.SubTotalOriginal).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+                builder.Property(e => e.TaxAmountYer).HasColumnName("TaxAmountYER").HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+                builder.Property(e => e.SubTotalBaseYer).HasColumnName("SubTotalBaseYER").HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+                builder.Property(e => e.EffectiveUnitCostYer).HasColumnName("EffectiveUnitCostYER").HasColumnType("decimal(18, 4)").HasDefaultValue(0m);
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
                 builder.Property(e => e.DeactivatedDate).HasPrecision(3);
                 builder.Property(e => e.DiscountAmount).HasColumnType("decimal(18, 4)");
-                builder.Property(e => e.ExchangeRate)
-                    .HasDefaultValue(1m)
-                    .HasColumnType("decimal(18, 4)");
                 builder.Property(e => e.InvoiceId).HasColumnName("InvoiceID");
                 builder.Property(e => e.IsActive).HasDefaultValue(true);
                 builder.Property(e => e.LastModified)
@@ -49,11 +56,6 @@ namespace Inferastructure.Data.Configurations
                     .HasForeignKey(d => d.CreatedBy)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_PurchaseInvoiceDetails_CreatedBy");
-
-                builder.HasOne(d => d.Currency).WithMany(p => p.PurchaseInvoiceDetails)
-                    .HasForeignKey(d => d.CurrencyId)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
-                    .HasConstraintName("FK__PurchaseI__Curre__5DEAEAF5");
 
                 builder.HasOne(d => d.DeactivatedByUser).WithMany(p => p.PurchaseInvoiceDetailDeactivatedByUsers)
                     .HasForeignKey(d => d.DeactivatedByUserId)

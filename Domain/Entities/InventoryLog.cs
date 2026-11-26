@@ -9,8 +9,6 @@ public partial class InventoryLog
 
     public int UnitId { get; set; }
 
-    public int UserId { get; set; }
-
     public int? OrderId { get; set; }
 
     public int? ReturnId { get; set; }
@@ -31,7 +29,9 @@ public partial class InventoryLog
 
     public DateTime LogDate { get; set; }
 
-    public bool? IsActive { get; set; }
+    public string? Notes { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -64,8 +64,6 @@ public partial class InventoryLog
     public virtual TransferOrder? Transfer { get; set; }
 
     public virtual ProductUnit Unit { get; set; } = null!;
-
-    public virtual User User { get; set; } = null!;
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
 }

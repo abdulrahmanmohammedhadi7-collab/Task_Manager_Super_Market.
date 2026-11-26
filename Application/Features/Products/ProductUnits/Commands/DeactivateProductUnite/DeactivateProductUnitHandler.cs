@@ -1,40 +1,63 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
 
 namespace Application.Features.Products.ProductUnits.Commands.DeactivateProductUnite
 {
-    public class DeactivateProductUnitHandler : IRequestHandler<DeactivateProductUnitCommand, Result<bool>>
-    {
-        private readonly IGenericRepository<ProductUnit> _repo;
-        private readonly ICurrentUserService _user;
 
-        public DeactivateProductUnitHandler(IGenericRepository<ProductUnit> repo, ICurrentUserService user)
-        { _repo = repo;  _user = user; }
+    public class DeactivateProductUnitCommandHandler : IRequestHandler<DeactivateProductUnitCommand, Result<bool>>
+    {
+        private readonly IGenericRepository<ProductUnit> _unitRepo;
+        private readonly IProductRepository _productRepo;
+        private readonly IDateTimeProvider _dateTime;
+        private readonly ICurrentUserService _currentUser;
+
+        public DeactivateProductUnitCommandHandler(
+            IGenericRepository<ProductUnit> unitRepo,
+            IProductRepository productRepo,
+            IDateTimeProvider dateTime,
+            ICurrentUserService currentUser)
+        {
+            _unitRepo = unitRepo;
+            _productRepo = productRepo;
+            _dateTime = dateTime;
+            _currentUser = currentUser;
+        }
 
         public async Task<Result<bool>> Handle(DeactivateProductUnitCommand request, CancellationToken cancellationToken)
         {
-            var unit = await _repo.GetByIdAsync(request.UnitId);
+            int adminId = _currentUser.UserId;
+            if (adminId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
+            var unit = await _unitRepo.GetByIdAsync(request.UnitId);
             if (unit == null)
-                return Result<bool>.Failure("لا يمكن تعطيل وحدة المنتج لانها غير موجودة", 404);
+                return Result<bool>.Failure("وحدة المنتج المطلوبة غير موجودة.", 404);
 
             if (!unit.IsActive)
-                return Result<bool>.SuccessWithNote(true,true,"وحدة المنتج معطله مسبقا");
-            
+                return Result<bool>.Failure("وحدة المنتج معطّلة مسبقاً.", 409);
 
+            // حماية حرجة: يُمنع تعطيل الوحدة الأساسية (PiecesPerUnit == 1) ما دام المنتج الأب فعالاً!
+            if (unit.PiecesPerUnit == 1m)
+            {
+                bool productActive = await _productRepo.AnyAsync(p => p.ProductId == unit.ProductId && p.IsActive);
+                if (productActive)
+                    return Result<bool>.Failure(
+                        "لا يمكن تعطيل الوحدة الأساسية (معامل 1) لمنتج فعال لأن تقييم المخزون والتكاليف تعتمد عليها. يمكنك تعطيل المنتج بالكامل.", 409);
+            }
+
+            DateTime now = _dateTime.Now;
             unit.IsActive = false;
-            unit.DeactivatedByUserId = _user.UserId;
-            unit.DeactivatedDate = DateTime.UtcNow;
-            unit.LastModified = DateTime.UtcNow;
-            unit.UserModified = _user.UserId;
+            unit.DeactivatedByUserId = adminId;
+            unit.DeactivatedDate = now;
+            unit.LastModified = now;
+            unit.UserModified = adminId;
 
-            await _repo.SaveChangesAsync();
-
-            return Result<bool>.Success(true);
-
+            await _unitRepo.SaveChangesAsync();
+            return Result<bool>.Success(true, 200, "تم تعطيل وحدة المنتج بنجاح.");
         }
     }
 }

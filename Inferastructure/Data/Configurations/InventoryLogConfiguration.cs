@@ -16,7 +16,6 @@ namespace Inferastructure.Data.Configurations
                 builder.ToTable(tb =>
                 {
                     tb.HasTrigger("TRG_PreventUpdateDeleteInventoryLog");
-                    tb.HasTrigger("TRG_UpdateInventoryBalance");
                 });
 
                 builder.HasIndex(e => e.UnitId, "IX_InventoryLogs_UnitID");
@@ -26,7 +25,12 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.LogId).HasColumnName("LogID");
                 builder.Property(e => e.BalanceAfterChange).HasColumnType("decimal(18, 3)");
                 builder.Property(e => e.ChangeQuantity).HasColumnType("decimal(18, 3)");
-                builder.Property(e => e.CreatedAt)
+            builder.Property(x => x.Notes)
+                   .HasMaxLength(300)
+                   .IsUnicode(true)
+                  .IsRequired(false);
+
+            builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.DeactivatedByUserId).HasColumnName("DeactivatedByUserID");
@@ -48,7 +52,6 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.ReturnId).HasColumnName("ReturnID");
                 builder.Property(e => e.TransferId).HasColumnName("TransferID");
                 builder.Property(e => e.UnitId).HasColumnName("UnitID");
-                builder.Property(e => e.UserId).HasColumnName("UserID");
 
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.InventoryLogCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
@@ -94,10 +97,6 @@ namespace Inferastructure.Data.Configurations
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK__Inventory__UnitI__4C8B54C9");
 
-                builder.HasOne(d => d.User).WithMany(p => p.InventoryLogUsers)
-                    .HasForeignKey(d => d.UserId)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
-                    .HasConstraintName("FK__Inventory__UserI__4D7F7902");
 
                 builder.HasOne(d => d.UserModifiedNavigation).WithMany(p => p.InventoryLogUserModifiedNavigations)
                     .HasForeignKey(d => d.UserModified)

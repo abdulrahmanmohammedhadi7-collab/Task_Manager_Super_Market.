@@ -11,7 +11,7 @@ namespace Inferastructure.Data.Configurations
         public void Configure(EntityTypeBuilder<Location> builder)
         {
             
-                builder.HasKey(e => e.LocationId).HasName("PK__Location__E7FEA47707673392");
+                builder.HasKey(e => e.LocationId).HasName("PK_Locations_LocationID");
 
                 builder.HasIndex(e => e.LocationName, "UQ__Location__F946BB84EF4DE54E").IsUnique();
 

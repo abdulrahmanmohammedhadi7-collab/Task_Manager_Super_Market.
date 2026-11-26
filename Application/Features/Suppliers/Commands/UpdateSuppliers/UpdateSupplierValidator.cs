@@ -1,4 +1,4 @@
-﻿using Application.Interfaces;
+﻿using Application.Interfaces.Persistence;
 using FluentValidation;
 
 namespace Application.Features.Suppliers.Commands.UpdateSuppliers
@@ -18,7 +18,8 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
             RuleFor(x => x.Name)
                 .NotEmpty().WithMessage("اسم المورد مطلوب.")
                 .Must(n => n.Trim().Length >= 3).WithMessage("اسم المورد يجب أن يتكون من 3 أحرف حقيقية على الأقل.")
-                .MaximumLength(150).WithMessage("اسم المورد يجب ألا يتجاوز 150 حرفاً.")
+                 .Must(n => n.Trim().Length <= 150)
+                .WithMessage("اسم المورد يجب ألا يتجاوز 150 حرفاً.")
                 .Must(name => !name.Contains("  ")).WithMessage("اسم المورد لا يمكن أن يحتوي على مسافتين متتاليتين.");
 
             RuleFor(x => x)

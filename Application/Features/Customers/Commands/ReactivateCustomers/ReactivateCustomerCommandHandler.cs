@@ -1,5 +1,6 @@
 ﻿using Application.Common.Models;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
@@ -10,9 +11,11 @@ namespace Application.Features.Customers.Commands.ReactivateCustomers
     {
         private readonly ICustomerRepository _repo;
         private readonly ICurrentUserService _user;
+        private readonly IDateTimeProvider _dateTime;
 
-        public ReactivateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user)
-        { _repo = repo; _user = user; }
+
+        public ReactivateCustomerCommandHandler(ICustomerRepository repo, ICurrentUserService user, IDateTimeProvider dateTime)
+        { _repo = repo; _user = user; _dateTime = dateTime; }
 
         public async Task<Result<bool>> Handle(ReactivateCustomerCommand request, CancellationToken cancellationToken)
         {
@@ -28,7 +31,7 @@ namespace Application.Features.Customers.Commands.ReactivateCustomers
             customer.IsActive = true;
             customer.DeactivatedByUserId = null;
             customer.DeactivatedDate = null;
-            customer.LastModified = DateTime.UtcNow;
+            customer.LastModified = _dateTime.Now;
             customer.UserModified = _user.UserId;
 
             await _repo.SaveChangesAsync();

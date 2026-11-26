@@ -9,12 +9,20 @@ namespace Inferastructure.Data.Configurations
     {
         public void Configure(EntityTypeBuilder<Promotion> builder)
         {
-           
+
+                builder.ToTable("Promotions");
+
                 builder.HasKey(e => e.PromoId).HasName("PK__Promotio__33D334D098E2C429");
 
-                builder.HasIndex(e => e.PromoName, "UQ__Promotio__BACB262940D16480").IsUnique();
+                builder.HasIndex(e => e.PromoName, "UQ_Promotions_PromoName").IsUnique();
 
-                builder.Property(e => e.PromoId).HasColumnName("PromoID");
+                builder.HasIndex(e => new { e.StartDate, e.EndDate, e.Priority }, "IX_Promotions_Active_Dates")
+                   .HasFilter("([IsActive]=(1))");
+
+            builder.Property(e => e.PromoId).HasColumnName("PromoID");
+
+                builder.Property(e => e.Priority).IsRequired();
+
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");

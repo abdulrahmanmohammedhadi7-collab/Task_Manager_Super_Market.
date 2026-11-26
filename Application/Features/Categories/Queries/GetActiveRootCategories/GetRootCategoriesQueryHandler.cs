@@ -1,28 +1,29 @@
-﻿using Application.DTOs;
+﻿using Application.Common.Models;
+using Application.DTOs.Categories;
 using Application.Features.Categories.Queries.GetActiveRootCategories;
-using Application.Interfaces;
+using Application.Interfaces.Persistence;
 using MediatR;
 
 
 namespace Application.Features.Categories.Queries.GetRootCategories
 {
-    public class GetActiveRootCategoriesHandler : IRequestHandler<GetActiveRootCategoriesQuery, IReadOnlyList<CategorySummaryDto>>
+    public class GetActiveRootCategoriesHandler : IRequestHandler<GetActiveRootCategoriesQuery, Result<IReadOnlyList<CategorySummaryDto>>>
     {
         private readonly ICategoryRepository _repository;
         public GetActiveRootCategoriesHandler(ICategoryRepository repository) => _repository = repository;
 
-        public async Task<IReadOnlyList<CategorySummaryDto>> Handle(GetActiveRootCategoriesQuery request, CancellationToken cancellationToken)
+        public async Task<Result<IReadOnlyList<CategorySummaryDto>>> Handle(GetActiveRootCategoriesQuery request, CancellationToken cancellationToken)
         {
-            return await _repository.GetAllAsync(
+            var categories = await _repository.GetAllAsync(
 
-                selector: c => new CategorySummaryDto
-                {
-                    CategoryId = c.CategoryId,
-                    Name = c.Name,
-                    ParentCategoryId = c.ParentCategoryId
-                }
+               selector: c => new CategorySummaryDto(
+                         c.CategoryId,
+                         c.Name,
+                         c.ParentCategoryId)
                 , u => u.ParentCategoryId == null && u.IsActive == true);
-          
+
+            return Result<IReadOnlyList<CategorySummaryDto>>.Success(categories);
+
         }
     }
 }

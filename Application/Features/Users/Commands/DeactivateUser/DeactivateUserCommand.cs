@@ -2,4 +2,4 @@
 using MediatR;
 
 namespace Application.Features.Users.Commands.DeactivateUser;
-public sealed record DeactivateUserCommand(int UserIdToDeactivate) : IRequest<Result<bool>>;
+public sealed record DeactivateUserCommand(int UserId) : IRequest<Result<bool>>;

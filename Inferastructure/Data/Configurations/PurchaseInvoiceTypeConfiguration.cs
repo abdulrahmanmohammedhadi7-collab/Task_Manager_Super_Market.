@@ -12,6 +12,8 @@ namespace Inferastructure.Data.Configurations
             
                 builder.HasKey(e => e.InvoiceTypeId).HasName("PK__Purchase__BFD3969CD7D215AC");
 
+                builder.HasIndex(e => e.TypeName, "UQ_PurchaseInvoiceTypes_TypeName").IsUnique();
+
                 builder.HasIndex(e => e.TypeName, "UQ__Purchase__D4E7DFA839B4081E").IsUnique();
 
                 builder.Property(e => e.InvoiceTypeId).HasColumnName("InvoiceTypeID");

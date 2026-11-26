@@ -15,9 +15,9 @@ namespace Inferastructure.Data.Configurations
 
                 builder.ToTable("TaxRateHistory");
 
-                builder.HasIndex(e => e.TaxClassId, "UIX_OneActiveRatePerClass")
-                    .IsUnique()
-                    .HasFilter("([IsActive]=(1))");
+            builder.HasIndex(e => e.TaxClassId, "UIX_OneActiveRatePerClass")
+                .IsUnique()
+                .HasFilter("([IsCurrent]=(1) AND [IsActive]=(1))");
 
                 builder.Property(e => e.TaxRateId).HasColumnName("TaxRateID");
                 builder.Property(e => e.CreatedAt)

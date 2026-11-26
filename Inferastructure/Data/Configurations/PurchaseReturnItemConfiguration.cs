@@ -15,6 +15,15 @@ namespace Inferastructure.Data.Configurations
 
                 builder.ToTable(tb => tb.HasTrigger("TRG_ValidatePurchaseReturnItems"));
 
+
+                builder.HasIndex(e => e.PurchaseReturnId, "IX_PurchaseReturnItems_ReturnID");
+                builder.HasIndex(e => e.DetailId, "IX_PurchaseReturnItems_DetailID")
+                  .IncludeProperties(e => e.QuantityReturned)
+                  .HasFilter("([IsActive]=(1))");
+                builder.HasIndex(e => new { e.PurchaseReturnId, e.DetailId }, "UQ_PurchaseReturnItems_Return_Detail")
+                   .IsUnique()
+                   .HasFilter("([IsActive]=(1))");
+
                 builder.Property(e => e.PurchaseReturnItemId).HasColumnName("PurchaseReturnItemID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
@@ -26,6 +35,11 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
+
+                builder.Property(e => e.ReturnPrice).HasColumnType("decimal(18, 4)");
+                builder.Property(e => e.PiecesPerUnitSnapshot).HasColumnType("decimal(18, 3)").HasDefaultValue(1m);
+                builder.Property(e => e.SubTotalRefundOriginal).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+                builder.Property(e => e.SubTotalRefundYer).HasColumnName("SubTotalRefundYER").HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
                 builder.Property(e => e.PurchaseReturnId).HasColumnName("PurchaseReturnID");
                 builder.Property(e => e.QuantityReturned).HasColumnType("decimal(18, 3)");
                 builder.Property(e => e.ReasonTypeId).HasColumnName("ReasonTypeID");
@@ -48,6 +62,7 @@ namespace Inferastructure.Data.Configurations
                 builder.HasOne(d => d.PurchaseReturn).WithMany(p => p.PurchaseReturnItems)
                     .HasForeignKey(d => d.PurchaseReturnId)
                     .HasConstraintName("FK__PurchaseR__Purch__3F3159AB");
+
 
                 builder.HasOne(d => d.ReasonType).WithMany(p => p.PurchaseReturnItems)
                     .HasForeignKey(d => d.ReasonTypeId)
