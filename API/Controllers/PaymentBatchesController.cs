@@ -1,4 +1,6 @@
-﻿using Application.Features.PaymentBatches.Commands;
+﻿using API.Requests.PaymentBatches;
+using Application.Features.PaymentBatches.Commands;
+using Application.Features.PaymentBatches.Commands.CancelPaymentBatch;
 using Application.Features.PaymentBatches.Queries.GetPaymentBatchDetails;
 using Application.Features.PaymentBatches.Queries.GetPaymentBatchesPaged;
 using MediatR;
@@ -14,11 +16,17 @@ namespace API.Controllers
         private readonly IMediator _mediator;
         public PaymentBatchesController(IMediator mediator) => _mediator = mediator;
 
+        [HttpPut("{id:int}/cancel")]
+        [Authorize(Policy = "CANCEL_PAYMENT_BATCH")]
+        public async Task<IActionResult> CancelPaymentBatch(int id,[FromBody] CancelPaymentBatchRequest? request,CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new CancelPaymentBatchCommand(id, request?.Reason), cancellationToken);
+            return HandleResult(result);
+        }
+
         [HttpGet]
         [Authorize(Policy = "VIEW_PAYMENT_BATCHES")]
-        public async Task<IActionResult> GetPaymentBatchesPaged(
-            [FromQuery] GetPaymentBatchesPagedQuery query,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> GetPaymentBatchesPaged([FromQuery] GetPaymentBatchesPagedQuery query,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(query, cancellationToken);
             return HandleResult(result);
@@ -26,25 +34,11 @@ namespace API.Controllers
 
         [HttpGet("{id:int}")]
         [Authorize(Policy = "VIEW_PAYMENT_BATCHES")]
-        public async Task<IActionResult> GetPaymentBatchDetails(
-            int id,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> GetPaymentBatchDetails(int id,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetPaymentBatchDetailsQuery(id), cancellationToken);
             return HandleResult(result);
         }
-
-        [HttpPut("{id:int}/cancel")]
-        [Authorize(Policy = "CANCEL_PAYMENT_BATCH")]
-        public async Task<IActionResult> CancelPaymentBatch(
-            int id,
-            [FromBody] CancelPaymentBatchRequest? request,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new CancelPaymentBatchCommand(id, request?.Reason), cancellationToken);
-            return HandleResult(result);
-        }
     }
 
-    public sealed record CancelPaymentBatchRequest(string? Reason = null);
 }

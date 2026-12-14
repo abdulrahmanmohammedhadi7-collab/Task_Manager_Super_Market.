@@ -5,5 +5,6 @@ using MediatR;
 
 namespace Application.Features.Registers.Queries.GetRegisters
 {
-    public sealed record GetRegistersQuery(): IRequest<Result<IReadOnlyList<RegisterListItemDto>>>;
+    public sealed record GetRegistersQuery(int? LocationId = null)
+        : IRequest<Result<IReadOnlyList<RegisterListItemDto>>>;
 }

@@ -11,6 +11,7 @@ namespace Inferastructure.Services
         private readonly AppDbContext _context;
         private readonly IMemoryCache _cache;
         private const string CACHE_KEY = "ActivePaymentMethods";
+        private static readonly SemaphoreSlim _cacheLock = new(1, 1);
 
         public PaymentMethodCacheService(AppDbContext context, IMemoryCache cache)
         {
@@ -20,8 +21,15 @@ namespace Inferastructure.Services
 
         public async Task<Dictionary<int, PaymentMethodCacheItem>> GetActivePaymentMethodsAsync()
         {
-            if (!_cache.TryGetValue(CACHE_KEY, out Dictionary<int, PaymentMethodCacheItem>? methods) || methods == null)
+            if (_cache.TryGetValue(CACHE_KEY, out Dictionary<int, PaymentMethodCacheItem>? methods) && methods != null)
+                return methods;
+
+            await _cacheLock.WaitAsync();
+            try
             {
+                if (_cache.TryGetValue(CACHE_KEY, out methods) && methods != null)
+                    return methods;
+
                 methods = await _context.PaymentMethods
                     .AsNoTracking()
                     .Where(p => p.IsActive == true)
@@ -30,9 +38,13 @@ namespace Inferastructure.Services
                         p => new PaymentMethodCacheItem(p.RequiresReference, p.MethodName)
                     );
 
-                _cache.Set(CACHE_KEY, methods, TimeSpan.FromDays(1)); // ثابتة جداً (تتجدد يومياً)
+                _cache.Set(CACHE_KEY, methods, TimeSpan.FromDays(1));
+                return methods;
             }
-            return methods;
+            finally
+            {
+                _cacheLock.Release();
+            }
         }
 
         public void ClearCache() => _cache.Remove(CACHE_KEY);

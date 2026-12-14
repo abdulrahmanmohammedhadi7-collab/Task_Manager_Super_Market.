@@ -125,16 +125,15 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
                      && (p.InventoryBalances
                           .Where(ib => ib.Location.IsActive)
                           .Sum(ib => (decimal?)ib.Quantity) ?? 0m) <= p.MinStockLevel)
-                   .Select(p => new LowStockProductDto(
-                      p.ProductId,
-                      p.Name,
-                      p.MinStockLevel,
-                      p.InventoryBalances
-                 .Where(ib => ib.Location.IsActive)
-                .Sum(ib => (decimal?)ib.Quantity) ?? 0m
-                    ))
-                  .OrderBy(p => p.Name)
-                  .ToListAsync();
+            .OrderBy(p => p.Name) // ✅ قبل Select
+            .Select(p => new LowStockProductDto(
+                p.ProductId,
+                p.Name,
+                p.MinStockLevel,
+                p.InventoryBalances
+                    .Where(ib => ib.Location.IsActive)
+                    .Sum(ib => (decimal?)ib.Quantity) ?? 0m))
+            .ToListAsync();
     }
 }
 

@@ -34,6 +34,11 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
             RuleFor(x => x.CurrencyId)
                 .GreaterThan(0).WithMessage("يجب اختيار عملة الفاتورة.");
 
+            // ✅ إصلاح: منع تمرير PeriodId = 0 أو سالب عند إرساله
+            RuleFor(x => x.PeriodId)
+                .GreaterThan(0).WithMessage("رقم الوردية غير صالح.")
+                .When(x => x.PeriodId.HasValue);
+
             RuleFor(x => x.ExchangeRate)
                 .GreaterThan(0m).WithMessage("سعر الصرف يجب أن يكون أكبر من الصفر.")
                 .When(x => x.ExchangeRate.HasValue);
@@ -48,7 +53,6 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                 .Must(no => no != null && !no.Contains("  ")).WithMessage("رقم فاتورة المورد لا يجب أن يحتوي على مسافات مزدوجة.")
                 .When(x => !string.IsNullOrWhiteSpace(x.SupplierInvoiceNo));
 
-            // فحص عدم تكرار رقم فاتورة المورد لنفس المورد في فواتير فعالة (UQ_PurchaseInvoice_SupplierNo)
             RuleFor(x => x)
                 .MustAsync(async (cmd, ct) => !await _invoiceRepo.AnyAsync(
                     i => i.SupplierId == cmd.SupplierId
@@ -61,7 +65,6 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                 .MaximumLength(1000).WithMessage("الملاحظات يجب ألا تتجاوز 1000 حرف.")
                 .When(x => !string.IsNullOrEmpty(x.Notes));
 
-            // فحص الأصناف ومنع تكرار نفس (الوحدة + تاريخ الانتهاء) في نفس الفاتورة
             RuleFor(x => x.Items)
                 .NotEmpty().WithMessage("يجب إضافة صنف واحد على الأقل في فاتورة المشتريات.")
                 .Must(items => items.Select(i => (i.UnitId, i.ExpiryDate)).Distinct().Count() == items.Count)
@@ -80,7 +83,6 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                     .WithMessage("خصم السطر لا يمكن أن يتجاوز إجمالي قيمة السطر.");
             });
 
-            // فحص الدفعات الفورية ومنع تكرار أرقام المراجع (UQ_CashTransactions_Method_Account_Reference)
             When(x => x.Payments != null && x.Payments.Count > 0, () =>
             {
                 RuleFor(x => x.Payments!)
@@ -88,7 +90,7 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                     {
                         var withRef = payments
                             .Where(p => !string.IsNullOrWhiteSpace(p.ReferenceNumber))
-                            .Select(p => (p.MethodId, p.AccountId, Ref: p.ReferenceNumber!.Trim()))
+                            .Select(p => (p.MethodId, p.AccountId, Ref: p.ReferenceNumber!.Trim().ToUpperInvariant()))
                             .ToList();
                         return withRef.Distinct().Count() == withRef.Count;
                     })
@@ -115,9 +117,5 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
             });
         }
     }
-
-
-
-
-    }
+}
 

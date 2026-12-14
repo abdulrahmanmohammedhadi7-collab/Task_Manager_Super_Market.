@@ -63,6 +63,8 @@ namespace Application.Features.Currencies.ExchangeRates.Commands.AddExchangeRate
                 var currentRate = await _repository.GetTrackedAsync(
                     r => r.CurrencyId == request.CurrencyId && r.IsCurrent && r.IsActive);
 
+                DateTime effectiveTime = now;
+
                 if (currentRate != null)
                 {
                     if (currentRate.RateToLocal == request.RateToLocal)
@@ -71,8 +73,9 @@ namespace Application.Features.Currencies.ExchangeRates.Commands.AddExchangeRate
                         return Result<int>.Failure("سعر الصرف الجديد مطابق للسعر الحالي المسجل بالفعل.", 400);
                     }
 
-                    DateTime closeTime = now < currentRate.EffectiveDate ? currentRate.EffectiveDate : now;
+                    effectiveTime = now < currentRate.EffectiveDate ? currentRate.EffectiveDate : now;
                     currentRate.IsCurrent = false;
+                    currentRate.EndDate = effectiveTime; // ✅ يحقق قيد CK_ExchangeRates_CurrentSync
                     currentRate.LastModified = now;
                     currentRate.UserModified = adminId;
                 }
@@ -81,7 +84,8 @@ namespace Application.Features.Currencies.ExchangeRates.Commands.AddExchangeRate
                 {
                     CurrencyId = request.CurrencyId,
                     RateToLocal = request.RateToLocal,
-                    EffectiveDate = now,
+                    EffectiveDate = effectiveTime,
+                    EndDate = null,
                     IsCurrent = true,
                     IsActive = true,
                     CreatedAt = now,

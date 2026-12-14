@@ -9,6 +9,7 @@ namespace Inferastructure.Services
     public class SettingsCacheService : ISettingsCacheService
     {
         private const string CacheKey = "ActiveSystemSettings_Cache";
+        private static readonly SemaphoreSlim _cacheLock = new(1, 1);
         private readonly AppDbContext _dbContext;
         private readonly IMemoryCache _cache;
 
@@ -23,13 +24,24 @@ namespace Inferastructure.Services
             if (_cache.TryGetValue(CacheKey, out Dictionary<string, string>? cached) && cached != null)
                 return cached;
 
-            var settingsDict = await _dbContext.Settings
-                .AsNoTracking()
-                .Where(s => s.IsActive)
-                .ToDictionaryAsync(s => s.SettingKey, s => s.SettingValue, StringComparer.OrdinalIgnoreCase, cancellationToken);
+            await _cacheLock.WaitAsync(cancellationToken);
+            try
+            {
+                if (_cache.TryGetValue(CacheKey, out cached) && cached != null)
+                    return cached;
 
-            _cache.Set(CacheKey, settingsDict, TimeSpan.FromHours(12));
-            return settingsDict;
+                var settingsDict = await _dbContext.Settings
+                    .AsNoTracking()
+                    .Where(s => s.IsActive)
+                    .ToDictionaryAsync(s => s.SettingKey, s => s.SettingValue, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+                _cache.Set(CacheKey, settingsDict, TimeSpan.FromHours(12));
+                return settingsDict;
+            }
+            finally
+            {
+                _cacheLock.Release();
+            }
         }
 
         public async Task<string> GetStringAsync(string key, string defaultValue = "", CancellationToken cancellationToken = default)

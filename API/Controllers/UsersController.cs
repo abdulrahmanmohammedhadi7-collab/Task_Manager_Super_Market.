@@ -86,7 +86,7 @@ namespace API.Controllers
         }
 
         [HttpGet]
-        [Authorize(Policy = "GET_ALL_USERS")]
+        [Authorize(Policy = "VIEW_ALL_USERS")]
         public async Task<IActionResult> GetAllUsers([FromQuery] bool? isActive,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetUsersQuery(isActive), cancellationToken);
@@ -94,7 +94,7 @@ namespace API.Controllers
         }
 
         [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_USER_BY_ID")]
+        [Authorize(Policy = "VIEW_USER_BY_ID")]
         public async Task<IActionResult> GetUserById(int id,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetUserByIdQuery(id), cancellationToken);

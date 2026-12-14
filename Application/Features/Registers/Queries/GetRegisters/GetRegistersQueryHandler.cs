@@ -16,10 +16,14 @@ namespace Application.Features.Registers.Queries.GetRegisters
             _registerRepo = registerRepo;
         }
 
-        public async Task<Result<IReadOnlyList<RegisterListItemDto>>> Handle( GetRegistersQuery request, CancellationToken cancellationToken)
+        public async Task<Result<IReadOnlyList<RegisterListItemDto>>> Handle( GetRegistersQuery request,CancellationToken cancellationToken)
         {
-
             var registers = await _registerRepo.GetAllAsync(
+                // إذا تم تحديد موقع، نجلب أجهزته فقط
+                predicate: r => !request.LocationId.HasValue ||
+                                r.LocationId == request.LocationId.Value,
+
+                // تحديد البيانات المطلوبة للإرجاع
                 selector: r => new RegisterListItemDto(
                     r.RegisterId,
                     r.RegisterName,
@@ -37,9 +41,14 @@ namespace Application.Features.Registers.Queries.GetRegisters
                             p.StartDate))
                         .FirstOrDefault()
                 ),
-                orderBy: q => q.OrderBy(r => r.Location.LocationName).ThenBy(r => r.RegisterName));
 
-            return Result<IReadOnlyList<RegisterListItemDto>>.Success( registers,200,"تم جلب قائمة أجهزة الكاشير بنجاح.");
+                // ترتيب النتائج حسب الموقع ثم اسم الجهاز
+                orderBy: q => q.OrderBy(r => r.Location.LocationName)
+                               .ThenBy(r => r.RegisterName)
+            );
+
+            return Result<IReadOnlyList<RegisterListItemDto>>.Success(registers,200,"تم جلب قائمة أجهزة الكاشير بنجاح."
+            );
         }
     }
 }

@@ -10,7 +10,7 @@ public record CreateOrderRequest(
     int PeriodId,
     string? Notes,
      // 🌟 السحر החדيد: مصفوفة الدفعات (כاش + شبكة + ...)
-     CreateOrderPaymentRequest[] Payments,
+     CreateOrderPaymentRequest[]? Payments,
      CreateOrderDetailRequest[] Details // 🌟 قائمة تفاصيل الفاتورة
    
 );

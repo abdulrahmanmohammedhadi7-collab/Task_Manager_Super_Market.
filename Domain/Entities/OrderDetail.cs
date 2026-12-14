@@ -9,8 +9,6 @@ public partial class OrderDetail
 
     public int OrderId { get; set; }
 
-    public int? OriginalOrderDetailId { get; set; }
-
     public int UnitId { get; set; }
 
     public decimal PiecesPerUnitSnapshot { get; set; }
@@ -67,8 +65,6 @@ public partial class OrderDetail
 
     public virtual Order Order { get; set; } = null!;
 
-    public virtual OrderDetail? OriginalOrderDetail { get; set; }
-
     public virtual Promotion? Promo { get; set; }
 
     public virtual ProductUnit Unit { get; set; } = null!;
@@ -76,8 +72,6 @@ public partial class OrderDetail
     public virtual TaxClass TaxClass { get; set; } = null!;
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
-
-    public virtual ICollection<OrderDetail> InverseOriginalOrderDetail { get; set; } = new List<OrderDetail>();
 
     public virtual ICollection<OrderReturnItem> OrderReturnItems { get; set; } = new List<OrderReturnItem>();
 

@@ -143,7 +143,10 @@ namespace Application.Services
                 return reward; // القيمة دائماً بالريال اليمني (العملة الأساسية)
 
             if (type == PromoTypes.BOGO)
-                return ((int)Math.Floor(qty / (threshold + reward))) * reward * price * rate;
+            {
+                if (threshold <= 0m || reward <= 0m) return 0m;
+                return Math.Floor(qty / (threshold + reward)) * reward * price * rate;
+            }
 
             return 0;
         }

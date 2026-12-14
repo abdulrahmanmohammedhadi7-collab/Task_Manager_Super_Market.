@@ -1,22 +1,11 @@
-﻿using Application.Interfaces.Persistence;
-using Domain.Entities;
-using FluentValidation;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using FluentValidation;
 
 namespace Application.Features.Periods.Commands.ClosePeriod
 {
     public class ClosePeriodValidator : AbstractValidator<ClosePeriodCommand>
     {
-        private readonly IGenericRepository<Period> _periodRepo;
-
-        public ClosePeriodValidator(IGenericRepository<Period> periodRepo)
+        public ClosePeriodValidator()
         {
-            _periodRepo = periodRepo;
-
             CascadeMode = CascadeMode.StopOnFirstFailure;
 
             RuleFor(x => x.PeriodId)
@@ -31,12 +20,6 @@ namespace Application.Features.Periods.Commands.ClosePeriod
                 .MaximumLength(1000)
                 .WithMessage("ملاحظات الإغلاق يجب ألا تتجاوز 1000 حرف.")
                 .When(x => !string.IsNullOrEmpty(x.ClosingNotes));
-
-            // التأكد أن الوردية موجودة وفعالة
-            RuleFor(x => x.PeriodId)
-                .MustAsync(async (periodId, ct) => await _periodRepo.AnyAsync(p => p.PeriodId == periodId && p.IsActive))
-                .WithMessage("الوردية المطلوبة غير موجودة أو معطلة.")
-                .When(x => x.PeriodId > 0);
         }
     }
 }

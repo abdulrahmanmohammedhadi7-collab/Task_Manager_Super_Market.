@@ -39,16 +39,13 @@ public partial class ProductUnit
 
     public virtual User? DeactivatedByUser { get; set; }
 
-    public virtual ICollection<InventoryLog> InventoryLogs { get; set; } = new List<InventoryLog>();
-
-    public virtual ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
-
     public virtual Product Product { get; set; } = null!;
 
-    public virtual ProductPriceHistory? ProductPriceHistory { get; set; }
 
+    public virtual ICollection<InventoryLog> InventoryLogs { get; set; } = new List<InventoryLog>();
+    public virtual ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
+    public virtual ICollection<ProductPriceHistory> ProductPriceHistories { get; set; }= new List<ProductPriceHistory>();
     public virtual ICollection<PurchaseInvoiceDetail> PurchaseInvoiceDetails { get; set; } = new List<PurchaseInvoiceDetail>();
-
     public virtual ICollection<TransferDetail> TransferDetails { get; set; } = new List<TransferDetail>();
 
     public virtual User UserModifiedNavigation { get; set; } = null!;

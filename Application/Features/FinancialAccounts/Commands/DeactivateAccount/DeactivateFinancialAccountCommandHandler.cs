@@ -1,6 +1,7 @@
 ﻿using Application.Common.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
+using Domain.Constants;
 using MediatR;
 
 
@@ -43,8 +44,11 @@ namespace Application.Features.FinancialAccounts.Commands.DeactivateAccount
             balances.TryGetValue(account.AccountId, out decimal currentNetBalance);
 
             if (currentNetBalance != 0m)
+            {
+                string balUnit = account.BaseCurrencyId == CurrencyConsts.YER ? " يمني" : "";
                 return Result<bool>.Failure(
-                    $"لا يمكن تعطيل الحساب المالي لأن رصيده الحالي ({currentNetBalance} يمني) لا يساوي صفراً. قم بتحويل الرصيد لحساب آخر أولاً.", 409);
+                    $"لا يمكن تعطيل الحساب المالي لأن رصيده الحالي ({currentNetBalance}{balUnit}) لا يساوي صفراً. قم بتحويل الرصيد لحساب آخر أولاً.", 409);
+            }
 
             DateTime now = _dateTime.Now;
             account.IsActive = false;

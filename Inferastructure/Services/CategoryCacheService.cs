@@ -8,6 +8,7 @@ namespace Inferastructure.Services
     public class CategoryCacheService : ICategoryCacheService
     {
         private readonly AppDbContext _context;
+        private static readonly SemaphoreSlim _cacheLock = new(1, 1);
         private readonly IMemoryCache _cache;
         private const string CACHE_KEY = "CategoriesTree";
 
@@ -22,20 +23,28 @@ namespace Inferastructure.Services
             // 1. جلب كل الأقسام من الكاش (مع حماية النول Null-Safety)
             if (!_cache.TryGetValue(CACHE_KEY, out Dictionary<int, int?>? allCategories) || allCategories == null)
             {
-                // إذا الكاش فارغ أو أرجع null، نقرأ من الداتا بيز
-                allCategories = await _context.Categories
-                    .AsNoTracking()
-                    .Where(c => c.IsActive)
-                    .ToDictionaryAsync(c => c.CategoryId, c => c.ParentCategoryId);
-
-                // إعدادات الحفظ في الكاش (المدة ساعة)
-                var cacheOptions = new MemoryCacheEntryOptions
+                await _cacheLock.WaitAsync();
+                try
                 {
-                    AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
-                };
+                    if (!_cache.TryGetValue(CACHE_KEY, out allCategories) || allCategories == null)
+                    {
+                        allCategories = await _context.Categories
+                            .AsNoTracking()
+                            .Where(c => c.IsActive)
+                            .ToDictionaryAsync(c => c.CategoryId, c => c.ParentCategoryId);
 
-                // حفظ في الرام
-                _cache.Set(CACHE_KEY, allCategories, cacheOptions);
+                        var cacheOptions = new MemoryCacheEntryOptions
+                        {
+                            AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
+                        };
+
+                        _cache.Set(CACHE_KEY, allCategories, cacheOptions);
+                    }
+                }
+                finally
+                {
+                    _cacheLock.Release();
+                }
             }
 
             // 2. بناء مسار الآباء صعوداً

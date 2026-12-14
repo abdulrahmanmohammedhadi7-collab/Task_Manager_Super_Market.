@@ -15,9 +15,11 @@ namespace Inferastructure.Data.Configurations
 
                 builder.ToTable("TaxRateHistory");
 
-            builder.HasIndex(e => e.TaxClassId, "UIX_OneActiveRatePerClass")
+                builder.HasIndex(e => e.TaxClassId, "UIX_OneActiveRatePerClass")
                 .IsUnique()
                 .HasFilter("([IsCurrent]=(1) AND [IsActive]=(1))");
+  
+                builder.HasIndex(x => x.TaxClassId).HasDatabaseName("UIX_OneActiveRatePerClass").IsUnique().HasFilter("[IsCurrent] = 1 AND [IsActive] = 1");
 
                 builder.Property(e => e.TaxRateId).HasColumnName("TaxRateID");
                 builder.Property(e => e.CreatedAt)
@@ -37,9 +39,8 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(x => x.EndDate).IsRequired(false);
                 builder.Property(x => x.IsCurrent).IsRequired().HasDefaultValue(true);
 
-            builder.HasIndex(x => x.TaxClassId).HasDatabaseName("UIX_OneActiveRatePerClass").IsUnique().HasFilter("[IsCurrent] = 1 AND [IsActive] = 1");
 
-            builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TaxRateHistoryCreatedByNavigations)
+                builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TaxRateHistoryCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_TaxRate_CreatedBy");
@@ -48,12 +49,12 @@ namespace Inferastructure.Data.Configurations
                     .HasForeignKey(d => d.DeactivatedByUserId)
                     .HasConstraintName("FK__TaxRateHi__Deact__5D60DB10");
 
-                builder.HasOne(d => d.TaxClass).WithOne(p => p.TaxRateHistory)
-                    .HasForeignKey<TaxRateHistory>(d => d.TaxClassId)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
-                    .HasConstraintName("FK__TaxRateHi__TaxCl__56B3DD81");
+               builder.HasOne(d => d.TaxClass)
+ .                 WithMany(p => p.TaxRateHistories)
+                  .HasForeignKey(d => d.TaxClassId)
+                  .OnDelete(DeleteBehavior.ClientSetNull);
 
-                builder.HasOne(d => d.UserModifiedNavigation).WithMany(p => p.TaxRateHistoryUserModifiedNavigations)
+            builder.HasOne(d => d.UserModifiedNavigation).WithMany(p => p.TaxRateHistoryUserModifiedNavigations)
                     .HasForeignKey(d => d.UserModified)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_TaxRate_UserModified");

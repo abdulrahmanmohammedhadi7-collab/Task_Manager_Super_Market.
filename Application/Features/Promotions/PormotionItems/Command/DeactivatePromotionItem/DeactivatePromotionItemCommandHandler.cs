@@ -32,6 +32,9 @@ namespace Application.Features.Promotions.PormotionItems.Command.DeactivatePromo
 
         public async Task<Result<bool>> Handle(DeactivatePromotionItemCommand request, CancellationToken cancellationToken)
         {
+            int userId = _user.UserId;
+            if (userId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
             var item = await _itemRepo.GetTrackedAsync(i => i.PromoItemID == request.PromoItemId);
 

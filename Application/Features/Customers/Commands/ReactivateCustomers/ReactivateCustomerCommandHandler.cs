@@ -19,6 +19,10 @@ namespace Application.Features.Customers.Commands.ReactivateCustomers
 
         public async Task<Result<bool>> Handle(ReactivateCustomerCommand request, CancellationToken cancellationToken)
         {
+            if (request.CustomerId <= 0)
+                return Result<bool>.Failure("معرف العميل غير صالح", 400);
+
+
             var customer = await _repo.GetByIdAsync(request.CustomerId);
 
             if (customer == null)

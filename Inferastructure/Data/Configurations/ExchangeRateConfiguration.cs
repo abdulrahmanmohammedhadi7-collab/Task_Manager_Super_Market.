@@ -28,6 +28,7 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.EffectiveDate)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
+                 builder.Property(e => e.EndDate).HasPrecision(3);
                 builder.Property(e => e.IsActive).IsRequired().HasDefaultValue(true);
                 builder.Property(e => e.IsCurrent).IsRequired().HasDefaultValue(true);
                 builder.Property(e => e.LastModified)
@@ -40,12 +41,12 @@ namespace Inferastructure.Data.Configurations
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK_ExchangeRates_CreatedBy");
 
-                builder.HasOne(d => d.Currency).WithOne(p => p.ExchangeRate)
-                    .HasForeignKey<ExchangeRate>(d => d.CurrencyId)
-                    .OnDelete(DeleteBehavior.ClientSetNull)
-                    .HasConstraintName("FK__ExchangeR__Curre__7720AD13");
+               builder.HasOne(d => d.Currency)
+ .                 WithMany(p => p.ExchangeRates)
+                  .HasForeignKey(d => d.CurrencyId)
+                  .OnDelete(DeleteBehavior.ClientSetNull);
 
-                builder.HasOne(d => d.DeactivatedByUser).WithMany(p => p.ExchangeRateDeactivatedByUsers)
+            builder.HasOne(d => d.DeactivatedByUser).WithMany(p => p.ExchangeRateDeactivatedByUsers)
                     .HasForeignKey(d => d.DeactivatedByUserId)
                     .HasConstraintName("FK__ExchangeR__Deact__7FB5F314");
 

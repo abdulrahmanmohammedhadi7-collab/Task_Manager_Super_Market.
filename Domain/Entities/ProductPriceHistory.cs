@@ -13,12 +13,6 @@ public partial class ProductPriceHistory
 
     public decimal EffectiveCost { get; set; }
 
-    public decimal TaxSnapshot { get; set; }
-
-    public decimal RateSnapshot { get; set; }
-
-    public int CurrencyId { get; set; }
-
     public bool IsCurrent { get; set; }
 
     public bool IsActive { get; set; }
@@ -26,8 +20,6 @@ public partial class ProductPriceHistory
     public DateTime ChangeDate { get; set; }
 
     public DateTime? EndDate { get; set; }
-
-    public int? UserId { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -43,13 +35,9 @@ public partial class ProductPriceHistory
 
     public virtual User CreatedByNavigation { get; set; } = null!;
 
-    public virtual Currency Currency { get; set; } = null!;
-
     public virtual User? DeactivatedByUser { get; set; }
 
     public virtual ProductUnit Unit { get; set; } = null!;
-
-    public virtual User? User { get; set; }
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
 }

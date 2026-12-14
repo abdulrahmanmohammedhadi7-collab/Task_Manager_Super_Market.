@@ -11,5 +11,12 @@ namespace Application.Interfaces.Services
             int locationId,
             int userId,
             DateTime now);
+
+
+        Task AdjustCostOnReversalAsync(
+            IReadOnlyDictionary<int, (decimal BasePieces, decimal ValueYER)> productChanges,
+            bool isAddingBack,
+            int userId,
+            DateTime now);
     }
 }

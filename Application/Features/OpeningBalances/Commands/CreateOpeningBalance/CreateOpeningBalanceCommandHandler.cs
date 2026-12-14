@@ -1,6 +1,7 @@
 ﻿using Application.Common.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
+using Domain.Constants;
 using Domain.Entities;
 using MediatR;
 
@@ -41,6 +42,9 @@ namespace Application.Features.OpeningBalances.Commands.CreateOpeningBalance
 
             if (!await _currencyRepo.AnyAsync(c => c.CurrencyId == request.CurrencyId && c.IsActive))
                 return Result<int>.Failure("العملة المحددة غير موجودة أو معطلة.", 400);
+
+            if (request.CustomerId.HasValue && request.CurrencyId != CurrencyConsts.YER)
+                return Result<int>.Failure("أرصدة العملاء الافتتاحية يجب أن تكون بالعملة المحلية (الريال اليمني) فقط.", 400);
 
             // 🌟 الإنشاء
             int adminId = _currentUser.UserId;

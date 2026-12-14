@@ -4,7 +4,7 @@ namespace Application.Interfaces.Models
 {
     public static class MoneyCalculator
     {
-        // أصغر فئة عملة ورقية متداولة في السوق (50 ريال يمني)
+        // أصغر فئة عملة ورقية متداولة في السوق (100 ريال يمني)
         public const decimal SmallestCurrencyUnitYER = 100m;
 
         /// <summary>
@@ -16,7 +16,7 @@ namespace Application.Interfaces.Models
         }
 
         /// <summary>
-        /// 2. الجبر المحاسبي الآلي لأقرب 50 ريال يمني (يُرجع المبلغ بعد الجبر، وفارق التقريب)
+        /// 2. الجبر المحاسبي الآلي لأقرب 100 ريال يمني (يُرجع المبلغ بعد الجبر، وفارق التقريب)
         /// </summary>
         public static (decimal RoundedAmountYER, decimal RoundingDifferenceYER) RoundToNearestDenomination(decimal totalAmountYER)
         {
@@ -25,7 +25,7 @@ namespace Application.Interfaces.Models
 
             decimal rounded = Math.Round(totalAmountYER / SmallestCurrencyUnitYER, MidpointRounding.AwayFromZero) * SmallestCurrencyUnitYER;
 
-            // حماية الفواتير الصغيرة (أقل من 50 ريال) من أن تتحول إلى 0 مجاناً
+            // حماية الفواتير الصغيرة (أقل من 100 ريال) من أن تتحول إلى 0 مجاناً
             if (rounded == 0)
             {
                 rounded = SmallestCurrencyUnitYER;

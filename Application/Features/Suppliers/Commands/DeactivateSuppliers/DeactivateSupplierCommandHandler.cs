@@ -26,6 +26,9 @@ namespace Application.Features.Suppliers.Commands.DeactivateSuppliers
 
         public async Task<Result<bool>> Handle(DeactivateSupplierCommand request, CancellationToken cancellationToken)
         {
+            if (_currentUserService.UserId <= 0)
+                return Result<bool>.Failure("المستخدم غير مصرح له.", 403);
+
             var supplier = await _SupplierRepository.GetByIdAsync(request.SupplierId);
             DateTime now = _dateTime.Now;
 

@@ -3,19 +3,17 @@ using Application.DTOs.Suppliers;
 using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
+using Application.Exceptions;
 using Domain.Constants;
 using Domain.Entities;
 using Domain.Entities_Views;
 using MediatR;
 
-
 namespace Application.Features.Suppliers.Commands.CreateSupplierPayment;
-
 
 public class CreateSupplierPaymentCommandHandler
     : IRequestHandler<CreateSupplierPaymentCommand, Result<SupplierPaymentResultDto>>
 {
-
     private readonly IGenericRepository<Supplier> _supplierRepo;
     private readonly IGenericRepository<Currency> _currencyRepo;
     private readonly IGenericRepository<Period> _periodRepo;
@@ -106,23 +104,29 @@ public class CreateSupplierPaymentCommandHandler
         {
             if (request.ExchangeRate.HasValue)
             {
+                if (request.ExchangeRate.Value <= 0m)
+                    return Result<SupplierPaymentResultDto>.Failure("سعر الصرف يجب أن يكون أكبر من الصفر.", 400);
+
                 exchangeRate = request.ExchangeRate.Value;
             }
             else
             {
-                var activeRates = await _exchangeRateCache.GetActiveRatesAsync();
+                var activeRates = await _exchangeRateCache.GetActiveRatesAsync() ?? new Dictionary<int, decimal>();
                 if (!activeRates.TryGetValue(request.CurrencyId, out exchangeRate) || exchangeRate <= 0m)
                     return Result<SupplierPaymentResultDto>.Failure("لا يوجد سعر صرف مفعل حالياً لهذه العملة.", 400);
             }
         }
 
-        // الوردية إلزامية فقط عند الصرف من درج الكاشير الرئيسي (AccountId = 1)
+        // الوردية إلزامية فقط عند الصرف من درج الكاشير الرئيسي (AccountId = 1)، وممنوع تمرير <= 0
+        if (request.PeriodId.HasValue && request.PeriodId.Value <= 0)
+            return Result<SupplierPaymentResultDto>.Failure("رقم الوردية المحدد غير صالح.", 400);
+
         bool hasMainDrawerPayment = request.Payments.Any(p => p.AccountId == SystemAccountConsts.MainCashAccountId);
 
-        if (hasMainDrawerPayment && (!request.PeriodId.HasValue || request.PeriodId.Value <= 0))
+        if (hasMainDrawerPayment && !request.PeriodId.HasValue)
             return Result<SupplierPaymentResultDto>.Failure("عند السداد من درج الصندوق الرئيسي، يجب وجود وردية مفتوحة.", 400);
 
-        if (request.PeriodId.HasValue && request.PeriodId.Value > 0)
+        if (request.PeriodId.HasValue)
         {
             var periodInfo = await _periodRepo.GetAsync(
                 predicate: p => p.PeriodId == request.PeriodId.Value,
@@ -136,9 +140,12 @@ public class CreateSupplierPaymentCommandHandler
         }
 
         // =========================================================
-        // 💰 3. فحص طرق الدفع والأرصدة المالية في الحسابات
+        // 💰 3. فحص طرق الدفع والأرصدة المالية وتوافق الحسابات
         // =========================================================
         var activeMethods = await _paymentMethodCache.GetActivePaymentMethodsAsync();
+        if (activeMethods == null || activeMethods.Count == 0)
+            return Result<SupplierPaymentResultDto>.Failure("خطأ نظام: لا توجد طرق دفع مفعلة في النظام!", 400);
+
         foreach (var pay in request.Payments)
         {
             if (!activeMethods.TryGetValue(pay.MethodId, out var methodInfo))
@@ -150,11 +157,25 @@ public class CreateSupplierPaymentCommandHandler
 
         var distinctAccountIds = request.Payments.Select(p => p.AccountId).Distinct().ToList();
         var activeAccounts = await _financialAccountRepo.GetAllAsync(
-            selector: a => a.AccountId,
+            selector: a => new { a.AccountId, a.AccountTypeId, a.BaseCurrencyId },
             predicate: a => distinctAccountIds.Contains(a.AccountId) && a.IsActive);
 
-        if (activeAccounts.Count != distinctAccountIds.Count)
+        var activeAccountsDict = activeAccounts.ToDictionary(a => a.AccountId, a => (a.AccountTypeId, a.BaseCurrencyId));
+
+        if (activeAccountsDict.Count != distinctAccountIds.Count)
             return Result<SupplierPaymentResultDto>.Failure("أحد الحسابات المالية المختارة غير موجود أو معطّل.", 400);
+
+        foreach (var pay in request.Payments)
+        {
+            var accInfo = activeAccountsDict[pay.AccountId];
+            if (!FinancialRoutingHelper.IsAccountCompatibleWithMethod(pay.MethodId, accInfo.AccountTypeId))
+                return Result<SupplierPaymentResultDto>.Failure(
+                    $"الحساب المالي رقم ({pay.AccountId}) لا يتوافق محاسبياً مع طريقة الدفع ({activeMethods[pay.MethodId].MethodName})!", 400);
+
+            if (pay.AccountId != SystemAccountConsts.MainCashAccountId && request.CurrencyId != accInfo.BaseCurrencyId)
+                return Result<SupplierPaymentResultDto>.Failure(
+                    $"الحساب المالي رقم ({pay.AccountId}) مخصص لعملة أخرى ولا يقبل السداد بهذه العملة!", 400);
+        }
 
         decimal totalPaymentAmount = MoneyCalculator.RoundDecimal(request.Payments.Sum(p => p.Amount));
 
@@ -164,18 +185,63 @@ public class CreateSupplierPaymentCommandHandler
         await _unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
-            // التحقق من توفر رصيد كافٍ باليمني لكل حساب مالي داخل الترانزاكشن
-            var accountBalancesYER = await _financialAccountRepo.GetAccountBalancesAsync(distinctAccountIds);
+
+            // 🔒 قفل الوردية (إن وُجدت) + المورد (حماية FIFO) + الحسابات المالية المصروف منها (حماية السحب الزائد)
+            var lockKeys = distinctAccountIds
+                .Select(LockKeys.FinancialAccount)
+                .Append(LockKeys.Supplier(request.SupplierId))
+                .ToList();
+
+            if (request.PeriodId.HasValue)
+                lockKeys.Add(LockKeys.Period(request.PeriodId.Value));
+
+            await _unitOfWork.AcquireLocksAsync(lockKeys, cancellationToken);
+
+            // 🛡️ إعادة فحص أن الوردية لم تُغلق في الأثناء
+            if (request.PeriodId.HasValue && await _periodRepo.AnyAsync(
+                p => p.PeriodId == request.PeriodId.Value && (p.IsClosed || !p.IsActive)))
+            {
+                await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                return Result<SupplierPaymentResultDto>.Failure("الوردية المحددة غير صالحة أو مغلقة.", 400);
+            }
+
+            // ✅ فحص الأرصدة داخل القفل مع عزل درج الوردية للحساب #1
+            var nonDrawerAccountIds = distinctAccountIds
+                .Where(id => id != SystemAccountConsts.MainCashAccountId || !request.PeriodId.HasValue)
+                .ToList();
+
+            var accountBalancesYER = nonDrawerAccountIds.Count > 0
+                ? await _financialAccountRepo.GetAccountBalancesAsync(nonDrawerAccountIds)
+                : new Dictionary<int, decimal>();
+
             foreach (var grp in request.Payments.GroupBy(p => p.AccountId))
             {
-                decimal neededYER = MoneyCalculator.RoundDecimal(grp.Sum(p => p.Amount * exchangeRate));
-                accountBalancesYER.TryGetValue(grp.Key, out decimal availableYER);
+                decimal needed;
+                decimal available;
+                string unitLabel;
 
-                if (neededYER > availableYER)
+                if (grp.Key == SystemAccountConsts.MainCashAccountId && request.PeriodId.HasValue)
+                {
+                    needed = grp.Sum(p => MoneyCalculator.RoundDecimal(p.Amount * exchangeRate));
+                    available = await _financialAccountRepo.GetPeriodCashDrawerBalanceAsync(request.PeriodId.Value, cancellationToken);
+                    unitLabel = " يمني";
+                }
+                else
+                {
+                    var accInfo = activeAccountsDict[grp.Key];
+                    bool isYerAcc = accInfo.BaseCurrencyId == CurrencyConsts.YER;
+                    needed = isYerAcc
+                        ? grp.Sum(p => MoneyCalculator.RoundDecimal(p.Amount * exchangeRate))
+                        : MoneyCalculator.RoundDecimal(grp.Sum(p => p.Amount));
+                    accountBalancesYER.TryGetValue(grp.Key, out available);
+                    unitLabel = isYerAcc ? " يمني" : "";
+                }
+
+                if (needed > available)
                 {
                     await _unitOfWork.RollbackTransactionAsync(cancellationToken);
                     return Result<SupplierPaymentResultDto>.Failure(
-                        $"الرصيد المتاح في الحساب رقم ({grp.Key}) وهو ({availableYER} يمني) لا يكفي لصرف ({neededYER} يمني).", 400);
+                        $"الرصيد المتاح في الحساب رقم ({grp.Key}) وهو ({available}{unitLabel}) لا يكفي لصرف ({needed}{unitLabel}).", 400);
                 }
             }
 
@@ -284,7 +350,7 @@ public class CreateSupplierPaymentCommandHandler
                     CurrencyId = request.CurrencyId,
                     MethodId = pay.MethodId,
                     AccountId = pay.AccountId,
-                    SupplierId = request.SupplierId, // يحقق CK_OnlyOneOrZeroSource و CK_TransactionType_SourceMatch
+                    SupplierId = request.SupplierId,
                     TransactionType = TransactionTypes.Payment,
                     CashFlowDirection = CashFlowDirections.Out,
                     IsIncome = false,
@@ -311,7 +377,6 @@ public class CreateSupplierPaymentCommandHandler
             decimal allocatedToInvoices = 0m;
             var invoiceAllocSums = new Dictionary<int, decimal>();
 
-            // أ) تخصيص الرصيد الافتتاحي (إن وجد)
             if (openingBalanceId.HasValue && remainingOpeningDebt > 0m)
             {
                 decimal needed = remainingOpeningDebt;
@@ -347,7 +412,6 @@ public class CreateSupplierPaymentCommandHandler
                 }
             }
 
-            // ب) تخصيص الفواتير بالترتيب (الأقدم أولاً FIFO)
             foreach (var inv in targetInvoices)
             {
                 if (txIdx >= txTrackers.Count) break;
@@ -430,11 +494,32 @@ public class CreateSupplierPaymentCommandHandler
                 201,
                 $"تم تنفيذ سداد المورد ({supplier.Name}) بمبلغ ({totalPaymentAmount} {currency.CurrencyCode}) بنجاح.");
         }
+        catch (ConcurrencyConflictException ex)
+        {
+            try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+            return Result<SupplierPaymentResultDto>.Failure(ex.Message, 409);
+        }
         catch (Exception ex)
         {
-            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            try
+            {
+                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
+            catch
+            {
+                // تجاهل خطأ التراجع لاستكمال فحص التزامن أو إظهار الخطأ الأصلي
+            }
+
+            // 🛡️ تعافي Idempotency عند وصول طلبين متزامنين بنفس المفتاح!
+            var concurrentBatchId = await _batchRepo.GetAsync(
+                predicate: pb => pb.IdempotencyKey == request.IdempotencyKey,
+                selector: pb => (int?)pb.PaymentBatchID);
+
+            if (concurrentBatchId.HasValue)
+                return Result<SupplierPaymentResultDto>.Failure(
+                    $"تم تنفيذ عملية سداد المورد هذه مسبقاً برقم حزمة ({concurrentBatchId.Value}).", 409);
+
             return Result<SupplierPaymentResultDto>.Failure($"حدث خطأ داخلي أثناء تنفيذ سداد المورد: {ex.Message}", 500);
         }
     }
 }
-

@@ -45,7 +45,7 @@ namespace API.Controllers
 
         // 3. جلب إعدادات الطباعة ونقطة البيع للكاشير (من الكاش)
         [HttpGet("pos")]
-        [Authorize(Policy = "OPEN_PERIOD")] // أي كاشير يفتح شاشة البيع يحتاجها للطباعة
+        [Authorize] 
         public async Task<IActionResult> GetPosSettings(CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetPosSettingsQuery(), cancellationToken);

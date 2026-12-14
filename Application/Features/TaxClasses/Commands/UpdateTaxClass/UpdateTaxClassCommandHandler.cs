@@ -1,6 +1,4 @@
-﻿
-
-using Application.Common.Models;
+﻿using Application.Common.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Domain.Constants;
@@ -8,7 +6,6 @@ using MediatR;
 
 namespace Application.Features.TaxClass.Commands.UpdateTaxClass
 {
-
     public class UpdateTaxClassCommandHandler : IRequestHandler<UpdateTaxClassCommand, Result<bool>>
     {
         private readonly IGenericRepository<Domain.Entities.TaxClass> _taxRepo;
@@ -75,17 +72,21 @@ namespace Application.Features.TaxClass.Commands.UpdateTaxClass
                 taxClass.LastModified = now;
                 taxClass.UserModified = adminId;
 
-                // 2. إذا تغيّرت النسبة، نغلق السجل الحالي في TaxRateHistory ونفتح سطراً جديداً
+                // 2. إذا تغيّرت النسبة، نغلق السجل الحالي في TaxRateHistory ونفتح سطراً جديداً دون تداخل زمني
                 if (rateChanged)
                 {
                     var currentRate = await _rateRepo.GetTrackedAsync(
                         r => r.TaxClassId == taxClass.TaxClassId && r.IsCurrent && r.IsActive);
 
+                    // ✅ إصلاح: توحيد تاريخ الإغلاق وبداية السجل الجديد لمنع تداخل التواريخ
+                    DateTime effectiveTime = currentRate != null && now < currentRate.EffectiveDate
+                        ? currentRate.EffectiveDate
+                        : now;
+
                     if (currentRate != null)
                     {
-                        DateTime closeTime = now < currentRate.EffectiveDate ? currentRate.EffectiveDate : now;
                         currentRate.IsCurrent = false;
-                        currentRate.EndDate = closeTime;
+                        currentRate.EndDate = effectiveTime;
                         currentRate.LastModified = now;
                         currentRate.UserModified = adminId;
                     }
@@ -94,7 +95,7 @@ namespace Application.Features.TaxClass.Commands.UpdateTaxClass
                     {
                         TaxClassId = taxClass.TaxClassId,
                         RatePercentage = request.NewRate,
-                        EffectiveDate = now,
+                        EffectiveDate = effectiveTime,
                         EndDate = null,
                         IsCurrent = true,
                         IsActive = true,
@@ -114,7 +115,16 @@ namespace Application.Features.TaxClass.Commands.UpdateTaxClass
             }
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                // ✅ إصلاح: حماية Rollback من إخفاء الخطأ الأصلي
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل خطأ التراجع لإرجاع الخطأ الأصلي
+                }
+
                 return Result<bool>.Failure($"حدث خطأ داخلي أثناء تحديث الفئة الضريبية: {ex.Message}", 500);
             }
         }

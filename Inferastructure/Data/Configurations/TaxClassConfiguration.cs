@@ -13,6 +13,7 @@ namespace Inferastructure.Data.Configurations
                 builder.HasKey(e => e.TaxClassId).HasName("PK__TaxClass__DFEC5C7127A6D7A5");
 
                 builder.HasIndex(e => e.ClassName, "UQ__TaxClass__F8BF561B93133C36").IsUnique();
+                builder.ToTable("TaxClasses", tb =>tb.HasTrigger("TRG_ProtectSystemTaxClasses"));
 
                 builder.Property(e => e.TaxClassId).HasColumnName("TaxClassID");
                 builder.Property(e => e.ClassName).HasMaxLength(50);
@@ -25,13 +26,11 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.LastModified)
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
-            builder.Property(x => x.CalculationType).IsRequired().HasMaxLength(20);
-            builder.Property(x => x.Description) .HasMaxLength(500);
+                builder.Property(x => x.CalculationType).IsRequired().HasMaxLength(20);
+                builder.Property(x => x.Description) .HasMaxLength(500);
 
-            builder.Property(x => x.DefaultRate).IsRequired().HasPrecision(18, 4).HasDefaultValue(0);
+                builder.Property(x => x.DefaultRate).IsRequired().HasPrecision(18, 4).HasDefaultValue(0);
 
-            // 🌟 2. قيد الـ Check החדيد في הדاتابيز
-            builder.ToTable(t => t.HasCheckConstraint("CK_TaxClass_CalcType", "([CalculationType] IN ('PERCENTAGE', 'FIXED', 'EXEMPT'))"));
 
             builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.TaxClassCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)

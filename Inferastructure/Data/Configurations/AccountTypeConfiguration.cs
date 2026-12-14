@@ -13,6 +13,8 @@ namespace Inferastructure.Data.Configurations
                 builder.HasKey(e => e.AccountTypeId).HasName("PK__AccountT__8F95854F06B02C97");
 
                 builder.HasIndex(e => e.TypeName, "UQ_AccountTypeName").IsUnique();
+                builder.ToTable("AccountTypes", tb => tb.HasTrigger("TRG_ProtectSystem_AccountTypes"));
+
 
                 builder.Property(e => e.AccountTypeId).HasColumnName("AccountTypeID");
                 builder.Property(e => e.CreatedAt)

@@ -25,52 +25,9 @@ namespace API.Controllers
         // 1️⃣ فواتير المشتريات (Purchase Invoices)
         // ==========================================
 
-        [HttpGet]
-        [Authorize(Policy = "VIEW_ALL_PURCHASE_INVOICES")]
-        public async Task<IActionResult> GetPurchaseInvoicesPaged(
-            [FromQuery] GetPurchaseInvoicesPagedQuery query,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(query, cancellationToken);
-            return HandleResult(result);
-        }
-
-        [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_PURCHASE_INVOICE_DETAILS")]
-        public async Task<IActionResult> GetPurchaseInvoiceById(
-            int id,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetPurchaseInvoiceDetailsQuery(InvoiceId: id), cancellationToken);
-            return HandleResult(result);
-        }
-
-        [HttpGet("by-number/{invoiceNumber}")]
-        [Authorize(Policy = "GET_PURCHASE_INVOICE_DETAILS")]
-        public async Task<IActionResult> GetPurchaseInvoiceByNumber(
-            string invoiceNumber,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetPurchaseInvoiceDetailsQuery(InvoiceNumber: invoiceNumber), cancellationToken);
-            return HandleResult(result);
-        }
-
-        [HttpGet("supplier/{supplierId:int}/unpaid")]
-        [Authorize(Policy = "VIEW_SUPPLIER_UNPAID_INVOICES")]
-        public async Task<IActionResult> GetSupplierUnpaidInvoices(
-            int supplierId,
-            [FromQuery] int? currencyId,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetSupplierUnpaidInvoicesQuery(supplierId, currencyId), cancellationToken);
-            return HandleResult(result);
-        }
-
         [HttpPost]
         [Authorize(Policy = "CREATE_PURCHASE_INVOICE")]
-        public async Task<IActionResult> CreatePurchaseInvoice(
-            [FromBody] CreatePurchaseInvoiceRequest request,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> CreatePurchaseInvoice([FromBody] CreatePurchaseInvoiceRequest request,CancellationToken cancellationToken)
         {
             var itemsDto = request.Items
                 .Select(i => new CreatePurchaseInvoiceItemDto(
@@ -110,12 +67,27 @@ namespace API.Controllers
 
         [HttpPut("{id:int}/cancel")]
         [Authorize(Policy = "CANCEL_PURCHASE_INVOICE")]
-        public async Task<IActionResult> CancelPurchaseInvoice(
-            int id,
-            [FromBody] CancelPurchaseInvoiceRequest? request,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> CancelPurchaseInvoice(int id,[FromBody] CancelPurchaseInvoiceRequest? request,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new CancelPurchaseInvoiceCommand(id, request?.Reason), cancellationToken);
+            return HandleResult(result);
+        }
+
+        [HttpGet]
+        [Authorize(Policy = "VIEW_ALL_PURCHASE_INVOICES")]
+        public async Task<IActionResult> GetPurchaseInvoicesPaged([FromQuery] GetPurchaseInvoicesPagedQuery query, CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(query, cancellationToken);
+            return HandleResult(result);
+        }
+
+        [HttpGet("{id:int}")]
+        [Authorize(Policy = "VIEW_PURCHASE_INVOICE_DETAILS")]
+        public async Task<IActionResult> GetPurchaseInvoiceById(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetPurchaseInvoiceDetailsQuery(InvoiceId: id), cancellationToken);
             return HandleResult(result);
         }
 
@@ -123,41 +95,9 @@ namespace API.Controllers
         // 2️⃣ مرتجعات المشتريات (Purchase Returns)
         // ==========================================
 
-        [HttpGet("returns")]
-        [Authorize(Policy = "VIEW_ALL_PURCHASE_RETURNS")]
-        public async Task<IActionResult> GetPurchaseReturnsPaged(
-            [FromQuery] GetPurchaseReturnsPagedQuery query,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(query, cancellationToken);
-            return HandleResult(result);
-        }
-
-        [HttpGet("returns/{id:int}")]
-        [Authorize(Policy = "GET_PURCHASE_RETURN_DETAILS")]
-        public async Task<IActionResult> GetPurchaseReturnById(
-            int id,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetPurchaseReturnDetailsQuery(PurchaseReturnId: id), cancellationToken);
-            return HandleResult(result);
-        }
-
-        [HttpGet("returns/by-number/{returnNumber}")]
-        [Authorize(Policy = "GET_PURCHASE_RETURN_DETAILS")]
-        public async Task<IActionResult> GetPurchaseReturnByNumber(
-            string returnNumber,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetPurchaseReturnDetailsQuery(ReturnNumber: returnNumber), cancellationToken);
-            return HandleResult(result);
-        }
-
         [HttpPost("returns")]
         [Authorize(Policy = "CREATE_PURCHASE_RETURN")]
-        public async Task<IActionResult> CreatePurchaseReturn(
-            [FromBody] CreatePurchaseReturnRequest request,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> CreatePurchaseReturn([FromBody] CreatePurchaseReturnRequest request,CancellationToken cancellationToken)
         {
             var itemsDto = request.Items
                 .Select(i => new CreatePurchaseReturnItemDto(
@@ -183,12 +123,29 @@ namespace API.Controllers
 
         [HttpPut("returns/{id:int}/cancel")]
         [Authorize(Policy = "CANCEL_PURCHASE_RETURN")]
-        public async Task<IActionResult> CancelPurchaseReturn(
-            int id,
-            [FromBody] CancelPurchaseInvoiceRequest? request,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> CancelPurchaseReturn(int id,[FromBody] CancelPurchaseInvoiceRequest? request,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new CancelPurchaseReturnCommand(id, request?.Reason), cancellationToken);
+            return HandleResult(result);
+        }
+
+        [HttpGet("returns")]
+        [Authorize(Policy = "VIEW_ALL_PURCHASE_RETURNS")]
+        public async Task<IActionResult> GetPurchaseReturnsPaged(
+            [FromQuery] GetPurchaseReturnsPagedQuery query,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(query, cancellationToken);
+            return HandleResult(result);
+        }
+
+        [HttpGet("returns/{id:int}")]
+        [Authorize(Policy = "VIEW_PURCHASE_RETURN_DETAILS")]
+        public async Task<IActionResult> GetPurchaseReturnById(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetPurchaseReturnDetailsQuery(PurchaseReturnId: id), cancellationToken);
             return HandleResult(result);
         }
     }

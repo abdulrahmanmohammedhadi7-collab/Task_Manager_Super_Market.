@@ -5,6 +5,9 @@ public interface IUnitOfWork
     // دالة لفتح الترانزاكشن
     Task BeginTransactionAsync(CancellationToken cancellationToken = default);
 
+    // دالة لأخذ أقفال معاملاتية حصرية بترتيب حتمي (sp_getapplock) تتحرر تلقائياً عند Commit/Rollback
+    Task AcquireLocksAsync(IEnumerable<string> resourceKeys, CancellationToken cancellationToken = default);
+
     // دالة لاعتماد الترانزاكشن
     Task CommitTransactionAsync(CancellationToken cancellationToken = default);
 

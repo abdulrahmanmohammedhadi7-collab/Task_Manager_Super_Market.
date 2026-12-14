@@ -1,10 +1,5 @@
 ﻿using Domain.Constants;
 using FluentValidation;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Features.CashTransactions.Commands.TransferCash
 {
@@ -21,11 +16,27 @@ namespace Application.Features.CashTransactions.Commands.TransferCash
             RuleFor(x => x.MethodId).GreaterThan(0).WithMessage("طريقة التحويل غير صالحة.");
             RuleFor(x => x.CurrencyId).GreaterThan(0).WithMessage("العملة غير صالحة.");
             RuleFor(x => x.OriginalAmount).GreaterThan(0m).WithMessage("مبلغ التحويل يجب أن يكون أكبر من الصفر.");
-            RuleFor(x => x.ExchangeRate).GreaterThan(0m).When(x => x.ExchangeRate.HasValue);
+
+            RuleFor(x => x.PeriodId)
+                .GreaterThan(0).WithMessage("رقم الوردية غير صالح.")
+                .When(x => x.PeriodId.HasValue);
+
+            RuleFor(x => x.ExchangeRate)
+                .GreaterThan(0m).WithMessage("سعر الصرف يجب أن يكون أكبر من الصفر.")
+                .When(x => x.ExchangeRate.HasValue);
+
             RuleFor(x => x)
                 .Must(x => !x.ExchangeRate.HasValue || x.ExchangeRate.Value == 1m)
                 .WithMessage("سعر الصرف لليمني يجب أن يكون 1.")
                 .When(x => x.CurrencyId == CurrencyConsts.YER);
+
+            RuleFor(x => x.ReferenceNumber)
+                .MaximumLength(100).WithMessage("رقم المرجع يجب ألا يتجاوز 100 حرف.")
+                .When(x => !string.IsNullOrEmpty(x.ReferenceNumber));
+
+            RuleFor(x => x.Notes)
+                .MaximumLength(1000).WithMessage("الملاحظات يجب ألا تتجاوز 1000 حرف.")
+                .When(x => !string.IsNullOrEmpty(x.Notes));
         }
     }
 }

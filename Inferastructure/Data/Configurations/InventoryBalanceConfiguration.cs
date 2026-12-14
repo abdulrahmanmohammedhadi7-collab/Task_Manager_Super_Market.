@@ -27,6 +27,7 @@ namespace Inferastructure.Data.Configurations
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.Quantity).HasColumnType("decimal(18, 3)");
 
+                builder.Property(e => e.RowVersion).IsRowVersion().IsConcurrencyToken();
                 builder.HasOne(d => d.CreatedByNavigation).WithMany(p => p.InventoryBalanceCreatedByNavigations)
                     .HasForeignKey(d => d.CreatedBy)
                     .OnDelete(DeleteBehavior.ClientSetNull)

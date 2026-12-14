@@ -368,3 +368,17 @@ appsettings.json
 appsettings.*.json
 /API/appsettings.json
 /API/appsettings.Development.json
+
+# Ignore application logs
+logs/
+**/logs/
+
+# Ignore production configuration containing secrets
+appsettings.Production.json
+
+# Ignore simulation report
+SuperMarket_3_Months_Simulation_Report.md
+
+# Ignore backup files
+*.Backup
+*.bak

@@ -13,6 +13,8 @@ public partial class ExchangeRate
 
     public DateTime EffectiveDate { get; set; }
 
+    public DateTime? EndDate { get; set; }
+
     public bool IsCurrent { get; set; }
 
     public bool IsActive { get; set; }

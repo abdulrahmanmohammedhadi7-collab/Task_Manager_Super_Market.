@@ -64,7 +64,7 @@ namespace API.Controllers
         }
 
 
-        [HttpGet] // (أبقها [HttpGet("GetCustomers")] فقط لو الفرونت إند مربوط بالرابط القديم)
+        [HttpGet] 
         [Authorize(Policy = "VIEW_ALL_CUSTOMERS")]
         public async Task<IActionResult> GetCustomers(CancellationToken cancellationToken)
         {
@@ -73,7 +73,7 @@ namespace API.Controllers
         }
 
         [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_CUSTOMER_BY_ID")]
+        [Authorize(Policy = "VIEW_CUSTOMER_BY_ID")]
         public async Task<IActionResult> GetCustomerById(int id, CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetCustomerByIdQuery(id), cancellationToken);
@@ -111,7 +111,7 @@ namespace API.Controllers
         }
 
         [HttpGet("{id:int}/unpaid-orders")]
-        [Authorize(Policy = "CREATE_CUSTOMER_RECEIPT")] // (أو أي صلاحية مخصصة لعرض فواتير العميل المعلقة)
+        [Authorize(Policy = "VIEW_CUSTOMER_RECEIPT")] 
         public async Task<IActionResult> GetCustomerUnpaidOrders(int id, CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetCustomerUnpaidOrdersQuery(id), cancellationToken);
@@ -123,7 +123,7 @@ namespace API.Controllers
         // ==========================================
 
         [HttpGet("{id:int}/opening-balances")]
-        [Authorize(Policy = "GET_CUSTOMER_BY_ID")]
+        [Authorize(Policy = "VIEW_CUSTOMER_OPENING_BALANCES")]
         public async Task<IActionResult> GetOpeningBalances(int id, [FromQuery] bool? isActive = true, CancellationToken cancellationToken = default)
         {
             var result = await _mediator.Send(new GetOpeningBalancesByPartyQuery(CustomerId: id, IsActive: isActive), cancellationToken);

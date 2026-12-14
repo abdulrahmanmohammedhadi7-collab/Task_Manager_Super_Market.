@@ -7,6 +7,8 @@ namespace Application.Features.Users.Commands.ResetPassword
     {
         public ResetPasswordValidator()
         {
+            CascadeMode = CascadeMode.StopOnFirstFailure;
+
             RuleFor(x => x.UserId)
                 .GreaterThan(0).WithMessage("معرّف المستخدم غير صالح.");
 

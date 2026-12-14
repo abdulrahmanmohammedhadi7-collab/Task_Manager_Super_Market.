@@ -31,9 +31,8 @@ namespace Application.Features.Customers.Commands.CreateCustomers
             RuleFor(x => x.Phone)
                .NotEmpty().WithMessage("رقم الجوال مطلوب")
                .Must(IsValidPhoneNumber)
-               .WithMessage("رقم الهاتف غير صالح. (اليمن: الجوال 9 أرقام، الأرضي 8 أرقام، والخليج يبدأ بـ +).")
-               .When(x => !string.IsNullOrWhiteSpace(x.Phone));
-
+               .WithMessage("رقم الهاتف غير صالح. (اليمن: الجوال 9 أرقام، الأرضي 8 أرقام، والخليج يبدأ بـ +).");
+               
 
             RuleFor(x => x.CreditLimit)
                 .GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني لا يمكن ان يكون سالبا");

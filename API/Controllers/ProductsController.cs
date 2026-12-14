@@ -85,7 +85,7 @@ namespace API.Controllers
         }
 
         [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_PRODUCT-BY_ID")]
+        [Authorize(Policy = "VIEW_PRODUCT_BY_ID")]
         public async Task<IActionResult> GetProductById(int id)
         {
             var result = await _mediator.Send(new GetProductByIdQuery(id));
@@ -162,7 +162,7 @@ namespace API.Controllers
         }
 
         [HttpGet("{productId:int}/units")]
-        [Authorize(Policy = "VIEW_PRODUCT_UNITS")]
+        [Authorize(Policy = "VIEW_UNITS_BY_PRODUVT_ID")]
         public async Task<IActionResult> GetUnitsByProductId(int productId)
         {
             var result = await _mediator.Send(new GetUnitsByProductIdQuery(productId));
@@ -170,7 +170,7 @@ namespace API.Controllers
         }
 
         [HttpGet("barcode/{barcode}")]
-        [Authorize(Policy = "SEARCH_UNIT_BY_BARCODE")]
+        [Authorize(Policy = "VIEW_UNIT_BY_BARCODE")]
         public async Task<IActionResult> GetUnitsByBarcode(string barcode)
         {
             var result = await _mediator.Send(new GetUnitByBarcodeQuery(barcode));
@@ -179,6 +179,7 @@ namespace API.Controllers
 
 
         [HttpGet("units/{unitId:int}/price-history")]
+        [Authorize(Policy = "VIEW_PRODUCT_UNITS_PRICE_HISTORY")]
         public async Task<IActionResult> GetUnitPriceHistory(int unitId)
         {
             var query = new GetUnitPriceHistoryQuery(unitId);

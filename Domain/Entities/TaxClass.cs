@@ -36,7 +36,7 @@ public partial class TaxClass
 
     public virtual ICollection<Product> Products { get; set; } = new List<Product>();
 
-    public virtual TaxRateHistory? TaxRateHistory { get; set; }
+    public virtual ICollection<TaxRateHistory> TaxRateHistories { get; set; } = new List<TaxRateHistory>();
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
 

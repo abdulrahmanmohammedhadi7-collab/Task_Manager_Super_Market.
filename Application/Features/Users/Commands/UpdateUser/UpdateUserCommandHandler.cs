@@ -3,7 +3,6 @@ using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
-using System;
 
 namespace Application.Features.Users.Commands.UpdateUser;
 

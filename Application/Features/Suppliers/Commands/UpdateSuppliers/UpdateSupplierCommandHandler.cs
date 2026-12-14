@@ -27,6 +27,9 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
 
         public async Task<Result<bool>> Handle(UpdateSupplierCommand request, CancellationToken cancellationToken)
         {
+            if (_currentUserService.UserId <= 0)
+                return Result<bool>.Failure("المستخدم غير مصرح له.", 403);
+
             var supplier = await _repository.GetByIdAsync(request.SupplierId);
 
             if (supplier == null)

@@ -40,9 +40,10 @@ namespace Application.Features.Categories.Commands.UpdateCategory
                  return !await _categoryRepository.AnyAsync(c =>
                      c.Name == command.Name.Trim() &&
                      c.ParentCategoryId == command.ParentCategoryId &&
-                     c.CategoryId != command.CategoryId); 
+                     c.CategoryId != command.CategoryId);
              })
-             .WithMessage(x => $"اسم القسم '{x.Name}' مستخدم مسبقاً في هذا المستوى.");
+             .WithMessage(x => $"اسم القسم '{x.Name}' مستخدم مسبقاً في هذا المستوى.")
+             .When(x => !string.IsNullOrWhiteSpace(x.Name));
         }
     }
  }   

@@ -62,7 +62,7 @@ namespace API.Controllers
 
         // 4. جلب تفاصيل إذن تحويل محدد بالـ ID
         [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_TRANSFER_ORDER_DETAILS")]
+        [Authorize(Policy = "VIEW_TRANSFER_ORDER_DETAILS")]
         public async Task<IActionResult> GetTransferOrderById(int id,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetTransferOrderDetailsQuery(TransferId: id), cancellationToken);
@@ -71,7 +71,7 @@ namespace API.Controllers
 
         // 3. جلب تفاصيل إذن تحويل محدد برقم الإذن المطبوع (مثال: TRF-0000001)
         [HttpGet("by-number/{transferNumber}")]
-        [Authorize(Policy = "GET_TRANSFER_ORDER_DETAILS")]
+        [Authorize(Policy = "VIEW_TRANSFER_ORDER_DETAILS")]
         public async Task<IActionResult> GetTransferOrderByNumber(string transferNumber,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetTransferOrderDetailsQuery(TransferNumber: transferNumber), cancellationToken);

@@ -15,6 +15,8 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.SettingKey, "UQ__Settings__01E719ADC1F72541").IsUnique();
 
+                builder.ToTable("Settings", tb =>tb.HasTrigger("TRG_ProtectSystemSettings"));
+
                 builder.Property(e => e.SettingId).HasColumnName("SettingID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)

@@ -1,5 +1,10 @@
 ﻿using API.Controllers;
 using API.Requests.Currencies;
+using API.Requests.Currencies_ExchangeRate;
+using Application.Features.Currencies.Commands.CreateCurrency;
+using Application.Features.Currencies.Commands.DeactivateCurrency;
+using Application.Features.Currencies.Commands.ReactivateCurrency;
+using Application.Features.Currencies.Commands.UpdateCurrency;
 using Application.Features.Currencies.ExchangeRates.Commands.AddExchangeRate;
 using Application.Features.Currencies.ExchangeRates.Queries.GetCurrentExchangeRates;
 using Application.Features.Currencies.ExchangeRates.Queries.GetExchangeRateHistory;
@@ -14,30 +19,9 @@ public class CurrenciesController : BaseApiController
 {
     private readonly IMediator _mediator;
     public CurrenciesController(IMediator mediator) => _mediator = mediator;
-
-
+  
     // ==========================================
-    // 1️⃣ استعلامات العملة (Currency Queries)
-    // ==========================================
-
-    [HttpGet]
-    [Authorize]
-    public async Task<IActionResult> GetCurrencies() 
-    {
-        var result = await _mediator.Send(new GetCurrenciesQuery());
-        return HandleResult(result);
-    }
-
-    [HttpGet("base")]
-    [Authorize]
-    public async Task<IActionResult> GetBaseCurrency()
-    {
-        var result = await _mediator.Send(new GetBaseCurrencyQuery());
-        return HandleResult(result);
-    }
-
-    // ==========================================
-    // 2️⃣ عمليات واستعلامات أسعار الصرف (Exchange Rate Sub-Resource)
+    // 1. عمليات واستعلامات أسعار الصرف (Exchange Rate Sub-Resource)
     // ==========================================
 
     [HttpPost("{currencyId:int}/exchange-rates")]
@@ -69,5 +53,73 @@ public class CurrenciesController : BaseApiController
 
         return HandleResult(result);
     }
+
+    // ==========================================
+    // 2.  عمليات واستعلامات العملة  (Currency Queries and Operations)
+    // ==========================================
+
+    [HttpPost]
+    [Authorize(Policy = "CREATE_CURRENCY")]
+    public async Task<IActionResult> CreateCurrency([FromBody] CreateCurrencyRequest request,CancellationToken cancellationToken)
+    {
+        var command = new CreateCurrencyCommand(
+            request.CurrencyCode,
+            request.CurrencyName,
+            request.Symbol,
+            request.InitialExchangeRate);
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{id:int}")]
+    [Authorize(Policy = "UPDATE_CURRENCY")]
+    public async Task<IActionResult> UpdateCurrency(int id,[FromBody] UpdateCurrencyRequest request,CancellationToken cancellationToken)
+    {
+        var command = new UpdateCurrencyCommand(
+            id,
+            request.CurrencyCode,
+            request.CurrencyName,
+            request.Symbol);
+
+        var result = await _mediator.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{id:int}/deactivate")]
+    [Authorize(Policy = "DEACTIVATE_CURRENCY")]
+    public async Task<IActionResult> DeactivateCurrency(int id, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new DeactivateCurrencyCommand(id), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{id:int}/reactivate")]
+    [Authorize(Policy = "REACTIVATE_CURRENCY")]
+    public async Task<IActionResult> ReactivateCurrency(int id, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new ReactivateCurrencyCommand(id), cancellationToken);
+        return HandleResult(result);
+    }
+
+
+
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> GetCurrencies()
+    {
+        var result = await _mediator.Send(new GetCurrenciesQuery());
+        return HandleResult(result);
+    }
+
+    [HttpGet("base")]
+    [Authorize]
+    public async Task<IActionResult> GetBaseCurrency()
+    {
+        var result = await _mediator.Send(new GetBaseCurrencyQuery());
+        return HandleResult(result);
+    }
+
+
 
 }

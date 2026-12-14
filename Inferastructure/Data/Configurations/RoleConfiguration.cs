@@ -13,6 +13,8 @@ namespace Inferastructure.Data.Configurations
                 builder.HasKey(e => e.RoleId).HasName("PK__Roles__8AFACE3AB7CFBB85");
 
                 builder.HasIndex(e => e.RoleName, "UQ_Roles_RoleName").IsUnique();
+                builder.ToTable("Roles", tb =>tb.HasTrigger("TRG_ProtectSystemRoles"));
+
 
                 builder.Property(e => e.RoleId).HasColumnName("RoleID");
                 builder.Property(e => e.IsSystem).HasDefaultValue(false);

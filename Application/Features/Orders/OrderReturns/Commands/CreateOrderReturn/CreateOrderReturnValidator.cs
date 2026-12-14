@@ -22,16 +22,17 @@ namespace Application.Features.Orders.OrderReturns.Commands.CreateOrderReturn
             RuleFor(x => x.PeriodId)
                 .GreaterThan(0).WithMessage("رقم الوردية غير صالح.");
 
-            // التأكد من وجود صنف واحد على الأقل في المرتجع
+            RuleFor(x => x.Notes)
+              .MaximumLength(1000).WithMessage("الملاحظات يجب ألا تتجاوز 1000 حرف.")
+              .When(x => !string.IsNullOrEmpty(x.Notes));
+
             RuleFor(x => x.Items)
                 .NotEmpty().WithMessage("يجب تحديد صنف واحد على الأقل لإرجاعه.");
 
-            // منع تكرار نفس سطر الفاتورة (OrderDetailId) أكثر من مرة في نفس طلب المرتجع
             RuleFor(x => x.Items)
                 .Must(items => items.Select(i => i.OrderDetailId).Distinct().Count() == items.Count)
                 .WithMessage("لا يمكن تكرار نفس سطر الفاتورة أكثر من مرة في نفس المرتجع. اجمع الكميات السليمة والتالفة في سطر واحد.");
 
-            // فحص كل سطر عبر المفتش الفرعي
             RuleForEach(x => x.Items).SetValidator(new OrderReturnItemDtoValidator());
         }
     }

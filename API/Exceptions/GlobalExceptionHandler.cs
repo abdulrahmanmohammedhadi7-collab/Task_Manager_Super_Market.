@@ -2,17 +2,24 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
-
-namespace API.Exceptions 
+namespace API.Exceptions
 {
     public class GlobalExceptionHandler : IExceptionHandler
     {
         private readonly IProblemDetailsService _problemDetailsService;
+        private readonly IHostEnvironment _env;
+        private readonly ILogger<GlobalExceptionHandler> _logger;
 
-        public GlobalExceptionHandler(IProblemDetailsService problemDetailsService)
+        public GlobalExceptionHandler(
+            IProblemDetailsService problemDetailsService,
+            IHostEnvironment env,
+            ILogger<GlobalExceptionHandler> logger)
         {
             _problemDetailsService = problemDetailsService;
+            _env = env;
+            _logger = logger;
         }
 
         public async ValueTask<bool> TryHandleAsync(
@@ -24,7 +31,6 @@ namespace API.Exceptions
 
             ProblemDetails problem;
 
-            // 🟢 1) Validation Errors (FluentValidation)
             if (exception is ValidationException ex)
             {
                 var groupedErrors = ex.Errors
@@ -44,10 +50,8 @@ namespace API.Exceptions
 
                 problem.Extensions["errors"] = groupedErrors;
             }
-
             else if (exception is BadRequestException badRequestEx)
             {
-
                 problem = new ProblemDetails
                 {
                     Title = "طلب غير صحيح",
@@ -56,8 +60,6 @@ namespace API.Exceptions
                     Type = "https://httpstatuses.com/400"
                 };
             }
-
-
             else if (exception is NotFoundException notFoundEx)
             {
                 problem = new ProblemDetails
@@ -68,48 +70,61 @@ namespace API.Exceptions
                     Type = "https://httpstatuses.com/404"
                 };
             }
-
-
-            // 🌟 2. الشرط الجديد: اصطياد خطأ الـ Foreign Key המخصص الخاص بك
             else if (exception is ForeignKeyViolationException fkException)
             {
                 httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
                 await httpContext.Response.WriteAsJsonAsync(new
                 {
-                    Message = fkException.Message // سيطبع: "فشلت العملية. السجل المرتبط غير موجود."
+                    Message = fkException.Message
                 }, cancellationToken);
 
                 return true;
             }
-
-            //UnauthorizedAccessException اصطياد
             else if (exception is UnauthorizedException unauthorizedEx)
             {
                 problem = new ProblemDetails
                 {
                     Title = "غير مصرح بالدخول",
-                    Status = StatusCodes.Status401Unauthorized, 
-                    Detail = unauthorizedEx.Message, 
+                    Status = StatusCodes.Status401Unauthorized,
+                    Detail = unauthorizedEx.Message,
                     Type = "https://httpstatuses.com/401"
                 };
             }
-
-            // 🔴 3) All Other Unexpected Errors
+            else if (exception is ConcurrencyConflictException concurrencyEx)
+            {
+                problem = new ProblemDetails
+                {
+                    Title = "تعارض تزامن",
+                    Status = StatusCodes.Status409Conflict,
+                    Detail = concurrencyEx.Message,
+                    Type = "https://httpstatuses.com/409"
+                };
+            }
             else
             {
+                var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "Anonymous";
+                _logger.LogError(
+                    exception,
+                    "Unhandled exception on {Method} {Path} | UserId={UserId} | TraceId={TraceId}",
+                    httpContext.Request.Method,
+                    httpContext.Request.Path,
+                    userId,
+                    httpContext.TraceIdentifier);
+
                 problem = new ProblemDetails
                 {
                     Title = "خطأ في الخادم",
                     Status = StatusCodes.Status500InternalServerError,
-                    Detail = exception.Message, // في الإنتاج الفعلي، يفضل تغييرها لرسالة عامة مثل "An unexpected error occurred"
+                    Detail = _env.IsDevelopment()
+                        ? exception.Message
+                        : "حدث خطأ غير متوقع في الخادم. يرجى مراجعة الدعم الفني.",
                     Type = "https://httpstatuses.com/500"
                 };
+                problem.Extensions["traceId"] = httpContext.TraceIdentifier;
             }
 
-            // 🟢 IMPORTANT: sync HTTP status with problem status
             httpContext.Response.StatusCode = problem.Status!.Value;
 
-            // 🟢 write response using official ProblemDetails service
             await _problemDetailsService.WriteAsync(
                 new ProblemDetailsContext
                 {

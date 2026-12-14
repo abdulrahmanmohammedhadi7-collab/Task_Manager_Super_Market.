@@ -31,6 +31,9 @@ namespace Application.Features.Promotions.PromotionRules.Commands.UpdatePromotio
 
         public async Task<Result<bool>> Handle(UpdatePromotionRuleCommand request, CancellationToken cancellationToken)
         {
+            int userId = _user.UserId;
+            if (userId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
             var rule = await _ruleRepo.GetTrackedAsync(r => r.RuleId == request.RuleId);
 

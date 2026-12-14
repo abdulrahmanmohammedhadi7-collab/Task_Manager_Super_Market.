@@ -14,6 +14,8 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.TypeName, "UQ__OrderTyp__D4E7DFA8F1C133AF").IsUnique();
 
+                builder.ToTable("OrderTypes", tb =>tb.HasTrigger("TRG_ProtectSystem_OrderTypes"));
+
                 builder.Property(e => e.OrderTypeId).HasColumnName("OrderTypeID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)

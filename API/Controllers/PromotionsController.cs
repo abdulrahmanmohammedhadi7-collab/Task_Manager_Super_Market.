@@ -31,26 +31,6 @@ namespace API.Controllers
         // 1️⃣ عمليات واستعلامات رأس العرض (Promotions)
         // ==========================================
 
-        [HttpGet]
-        [Authorize(Policy = "VIEW_ALL_PROMOTIONS")]
-        public async Task<IActionResult> GetPromotionsPaged(
-            [FromQuery] GetPromotionsPagedQuery query,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(query, cancellationToken);
-            return HandleResult(result);
-        }
-
-        [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_PROMOTION_BY_ID")]
-        public async Task<IActionResult> GetPromotionById(
-            int id,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetPromotionDetailsByIdQuery(id), cancellationToken);
-            return HandleResult(result);
-        }
-
         [HttpPost]
         [Authorize(Policy = "CREATE_PROMOTION")]
         public async Task<IActionResult> CreatePromotion([FromBody] CreatePromotionRequest request,CancellationToken cancellationToken)
@@ -113,24 +93,34 @@ namespace API.Controllers
             return HandleResult(result);
         }
 
+        [HttpGet]
+        [Authorize(Policy = "VIEW_ALL_PROMOTIONS")]
+        public async Task<IActionResult> GetPromotionsPaged(
+           [FromQuery] GetPromotionsPagedQuery query,
+           CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(query, cancellationToken);
+            return HandleResult(result);
+        }
+
+        [HttpGet("{id:int}")]
+        [Authorize(Policy = "VIEW_PROMOTION_DETAILS")]
+        public async Task<IActionResult> GetPromotionById(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetPromotionDetailsByIdQuery(id), cancellationToken);
+            return HandleResult(result);
+        }
+
+
         // ==========================================
         // 2️⃣ عمليات واستعلام قواعد العرض (Nested: Rules)
         // ==========================================
 
-        [HttpGet("{promoId:int}/rules")]
-        [Authorize(Policy = "GET_PROMOTION_BY_ID")]
-        public async Task<IActionResult> GetPromotionRules(
-            int promoId,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetPromotionRulesByPromoIdQuery(promoId), cancellationToken);
-            return HandleResult(result);
-        }
-
         [HttpPost("{promoId:int}/rules")]
-        [Authorize(Policy = "UPDATE_PROMOTION")]
-        public async Task<IActionResult> AddPromotionRule(int promoId,[FromBody] PromotionRuleRequest request,
-            CancellationToken cancellationToken)
+        [Authorize(Policy = "CREATE_PROMOTION")]
+        public async Task<IActionResult> CreatePromotionRule(int promoId,[FromBody] PromotionRuleRequest request,CancellationToken cancellationToken)
         {
             var command = new CreatePromotionRuleCommand(promoId, request.ThresholdValue, request.RewardValue);
             var result = await _mediator.Send(command, cancellationToken);
@@ -139,11 +129,7 @@ namespace API.Controllers
 
         [HttpPut("{promoId:int}/rules/{ruleId:int}")]
         [Authorize(Policy = "UPDATE_PROMOTION")]
-        public async Task<IActionResult> UpdatePromotionRule(
-            int promoId,
-            int ruleId,
-            [FromBody] PromotionRuleRequest request,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> UpdatePromotionRule(int promoId,int ruleId,[FromBody] PromotionRuleRequest request,CancellationToken cancellationToken)
         {
             var command = new UpdatePromotionRuleCommand(ruleId, request.ThresholdValue, request.RewardValue);
             var result = await _mediator.Send(command, cancellationToken);
@@ -151,24 +137,26 @@ namespace API.Controllers
         }
 
         [HttpPut("{promoId:int}/rules/{ruleId:int}/deactivate")]
-        [Authorize(Policy = "UPDATE_PROMOTION")]
-        public async Task<IActionResult> DeactivatePromotionRule(
-            int promoId,
-            int ruleId,
-            CancellationToken cancellationToken)
+        [Authorize(Policy = "DEACTIVATE_PROMOTION")]
+        public async Task<IActionResult> DeactivatePromotionRule(int promoId,int ruleId,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new DeactivatePromotionRuleCommand(ruleId), cancellationToken);
             return HandleResult(result);
         }
 
         [HttpPut("{promoId:int}/rules/{ruleId:int}/reactivate")]
-        [Authorize(Policy = "UPDATE_PROMOTION")]
-        public async Task<IActionResult> ReactivatePromotionRule(
-            int promoId,
-            int ruleId,
-            CancellationToken cancellationToken)
+        [Authorize(Policy = "REACTIVATE_PROMOTION")]
+        public async Task<IActionResult> ReactivatePromotionRule(int promoId,int ruleId,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new ReactivatePromotionRuleCommand(ruleId), cancellationToken);
+            return HandleResult(result);
+        }
+
+        [HttpGet("{promoId:int}/rules")]
+        [Authorize(Policy = "VIEW_PROMOTION_DETAILS")]
+        public async Task<IActionResult> GetPromotionRules(int promoId,CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetPromotionRulesByPromoIdQuery(promoId), cancellationToken);
             return HandleResult(result);
         }
 
@@ -176,22 +164,9 @@ namespace API.Controllers
         // 3️⃣ عمليات واستعلام عناصر العرض (Nested: Items)
         // ==========================================
 
-        [HttpGet("{promoId:int}/items")]
-        [Authorize(Policy = "GET_PROMOTION_BY_ID")]
-        public async Task<IActionResult> GetPromotionItems(
-            int promoId,
-            CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetPromotionItemsByPromoIdQuery(promoId), cancellationToken);
-            return HandleResult(result);
-        }
-
         [HttpPost("{promoId:int}/items")]
-        [Authorize(Policy = "UPDATE_PROMOTION")]
-        public async Task<IActionResult> AddPromotionItems(
-            int promoId,
-            [FromBody] AddPromotionItemsRequest request,
-            CancellationToken cancellationToken)
+        [Authorize(Policy = "CREATE_PROMOTION")]
+        public async Task<IActionResult> CreatePromotionItems(int promoId,[FromBody] AddPromotionItemsRequest request,CancellationToken cancellationToken)
         {
             var command = new AddPromotionItemsCommand(promoId, request.TargetItemIds);
             var result = await _mediator.Send(command, cancellationToken);
@@ -199,24 +174,30 @@ namespace API.Controllers
         }
 
         [HttpPut("{promoId:int}/items/{promoItemId:int}/deactivate")]
-        [Authorize(Policy = "UPDATE_PROMOTION")]
-        public async Task<IActionResult> DeactivatePromotionItem(
-            int promoId,
-            int promoItemId,
-            CancellationToken cancellationToken)
+        [Authorize(Policy = "DEACTIVATE_PROMOTION")]
+        public async Task<IActionResult> DeactivatePromotionItem(int promoId,int promoItemId,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new DeactivatePromotionItemCommand(promoItemId), cancellationToken);
             return HandleResult(result);
         }
 
         [HttpPut("{promoId:int}/items/{promoItemId:int}/reactivate")]
-        [Authorize(Policy = "UPDATE_PROMOTION")]
+        [Authorize(Policy = "REACTIVATE_PROMOTION")]
         public async Task<IActionResult> ReactivatePromotionItem(
             int promoId,
             int promoItemId,
             CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new ReactivatePromotionItemCommand(promoItemId), cancellationToken);
+            return HandleResult(result);
+        }
+
+
+        [HttpGet("{promoId:int}/items")]
+        [Authorize(Policy = "VIEW_PROMOTION_ITEMS_BY_PROMO_ID")]
+        public async Task<IActionResult> GetPromotionItems(int promoId,CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetPromotionItemsByPromoIdQuery(promoId), cancellationToken);
             return HandleResult(result);
         }
     }

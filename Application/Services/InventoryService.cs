@@ -53,7 +53,7 @@ namespace Application.Services
             // 2. تجميع إجمالي الحبات المطلوبة لكل منتج وفحص كفاية الرصيد (منع البيع بالسالب!)
             var requiredQtyPerProduct = soldItems
                 .GroupBy(i => i.ProductId)
-                .ToDictionary(g => g.Key, g => Math.Round(g.Sum(x => x.Quantity * x.PiecesPerUnit), 3));
+                .ToDictionary(g => g.Key, g => g.Sum(x => Math.Round(x.Quantity * x.PiecesPerUnit, 3)));
 
             foreach (var kvp in requiredQtyPerProduct)
             {
@@ -80,6 +80,7 @@ namespace Application.Services
                 decimal baseQuantityToDeduct = Math.Round(item.Quantity * item.PiecesPerUnit, 3);
 
                 var balance = balancesDict[item.ProductId];
+
                 balance.Quantity = Math.Round(balance.Quantity - baseQuantityToDeduct, 3);
                 balance.LastModified = now;
                 balance.UserModified = cashierId;

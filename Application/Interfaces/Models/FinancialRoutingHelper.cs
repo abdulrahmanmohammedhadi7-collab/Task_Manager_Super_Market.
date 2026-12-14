@@ -10,6 +10,9 @@ namespace Application.Interfaces.Models
         /// </summary>
         public static bool IsAccountCompatibleWithMethod(int methodId, int accountTypeId)
         {
+            if (methodId <= 0 || accountTypeId <= 0)
+                return false;
+
             return methodId switch
             {
                 // 1. الدفع النقدي (Cash) -> يذهب فقط لحساب من نوع صندوق نقدي (Cash)

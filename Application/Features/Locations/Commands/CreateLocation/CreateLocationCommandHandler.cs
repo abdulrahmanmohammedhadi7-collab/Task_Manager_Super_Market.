@@ -24,6 +24,8 @@ namespace Application.Features.Locations.Commands.CreateLocation
 
         public async Task<Result<int>> Handle(CreateLocationCommand request, CancellationToken cancellationToken)
         {
+            if (_user.UserId <= 0)
+                return Result<int>.Failure("المستخدم غير مصرح له.", 401);
 
             DateTime now = _dateTime.Now;
 

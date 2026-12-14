@@ -44,11 +44,6 @@ namespace Application.Features.Promotions.Commands.CreatePromotion
                 .GreaterThanOrEqualTo(x => x.StartDate)
                 .WithMessage("تاريخ نهاية العرض لا يمكن أن يكون قبل تاريخ البداية.");
 
-            // 5. فحص القواعد (يجب وجود قاعدة واحدة على الأقل)
-            RuleFor(x => x.Rules)
-                .NotEmpty().WithMessage("يجب إدخال قاعدة واحدة على الأقل (شرط ومكافأة) للعرض.");
-
-            // 🌟 6. الحماية المعمارية: منع تكرار نفس "الحد الأدنى للكمية" في نفس العرض! 🌟
 
             // 2. فحص القواعد الأولية (Rules)
             RuleFor(x => x.Rules)

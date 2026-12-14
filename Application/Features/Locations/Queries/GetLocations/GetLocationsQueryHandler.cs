@@ -27,10 +27,15 @@ namespace Application.Features.Locations.Queries.GetLocations
                     l.Registers.Count(r => r.IsActive),
                     l.InventoryBalances.Any(ib => ib.Quantity != 0m)
                 ),
-                predicate: null,
-                orderBy: q => q.OrderBy(l => l.LocationType).ThenBy(l => l.LocationName));
 
-            return Result<IReadOnlyList<LocationListItemDto>>.Success(locations,200,"تم جلب قائمة المواقع بنجاح.");
+                // تطبيق الفلترة عند إرسال IsActive
+                predicate: l => !request.IsActive.HasValue ||
+                                l.IsActive == request.IsActive.Value,
+
+                orderBy: q => q.OrderBy(l => l.LocationType)
+                               .ThenBy(l => l.LocationName));
+
+            return Result<IReadOnlyList<LocationListItemDto>>.Success(locations,200, "تم جلب قائمة المواقع بنجاح.");
         }
     }
 }

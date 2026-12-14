@@ -1,6 +1,5 @@
-﻿
-
-using Application.Common.Models;
+﻿using Application.Common.Models;
+using Application.Exceptions;
 using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
@@ -10,7 +9,6 @@ using MediatR;
 
 namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
 {
-
     public class CreateTransferOrderCommandHandler : IRequestHandler<CreateTransferOrderCommand, Result<string>>
     {
         private readonly ITransferOrderRepository _transferRepo;
@@ -23,7 +21,6 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
         private readonly ICurrentUserService _user;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IDateTimeProvider _dateTime;
-
 
         public CreateTransferOrderCommandHandler(
             ITransferOrderRepository transferRepo,
@@ -51,49 +48,44 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
 
         public async Task<Result<string>> Handle(CreateTransferOrderCommand request, CancellationToken cancellationToken)
         {
-            // =========================================================================
-            // 🛡️ القسم 1: التحقق من الهوية، منع التكرار (Idempotency)، وفحص الموقعين
-            // =========================================================================
+            // ✅ إصلاح 1: فحص صلاحية المستخدم والمدخلات الحرجة
+            int userId = _user.UserId;
+            if (userId <= 0)
+                return Result<string>.Failure("بيانات المستخدم غير صالحة.", 401);
 
-
-            // البحث هل تم تنفيذ هذا الطلب سابقاً بنفس مفتاح الـ IdempotencyKey (حماية من الضغطة المزدوجة)
+            // 1. منع التكرار (Idempotency Check)
             var existingTransferNumber = await _transferRepo.GetAsync(
                 predicate: t => t.IdempotencyKey == request.IdempotencyKey,
                 selector: t => t.TransferNumber);
 
-            // إذا وُجد سابقاً، نُرجع نفس رقم الإذن القديم فوراً دون خصم المخزون مرة أخرى
             if (existingTransferNumber != null)
             {
-                return Result<string>.SuccessWithNote(existingTransferNumber,true, "تم تنفيذ إذن التحويل المخزني هذا مسبقاً.");
+                return Result<string>.SuccessWithNote(existingTransferNumber, true, "تم تنفيذ إذن التحويل المخزني هذا مسبقاً.");
             }
 
-            // جلب بيانات الموقع المرسِل والموقع المستلِم في استعلام واحد خفيف
+            if (request.FromLocationId == request.ToLocationId)
+                return Result<string>.Failure("لا يمكن التحويل من موقع إلى نفس الموقع.", 400);
+
+            if (request.Items == null || request.Items.Count == 0)
+                return Result<string>.Failure("يجب إضافة صنف واحد على الأقل للتحويل.", 400);
+
+            // فحص فعالية الموقعين في استعلام واحد
             var locations = await _locationRepo.GetAllAsync(
                 selector: l => new { l.LocationId, l.LocationName, l.IsActive },
                 predicate: l => l.LocationId == request.FromLocationId || l.LocationId == request.ToLocationId);
 
-            // استخراج بيانات الموقع المرسِل
             var fromLoc = locations.FirstOrDefault(l => l.LocationId == request.FromLocationId);
-            // استخراج بيانات الموقع المستلِم
             var toLoc = locations.FirstOrDefault(l => l.LocationId == request.ToLocationId);
 
-            // التأكد من وجود وفعالية الموقع المرسِل
             if (fromLoc == null || !fromLoc.IsActive)
                 return Result<string>.Failure("الموقع المرسِل غير موجود أو معطّل حالياً.", 400);
 
-            // التأكد من وجود وفعالية الموقع المستلِم
             if (toLoc == null || !toLoc.IsActive)
                 return Result<string>.Failure("الموقع المستلِم غير موجود أو معطّل حالياً.", 400);
 
-
-            // =========================================================================
-            // 📦 القسم 2: جلب الوحدات، فحص فعاليتها، وحساب التكلفة الحالية للقطة التاريخية
-            // =========================================================================
-
-            // استخراج قائمة أرقام الوحدات المطلوبة بدون تكرار
+            // 2. جلب الوحدات، فحص فعاليتها، وجلب التكاليف الحالية
             var requestedUnitIds = request.Items.Select(i => i.UnitId).Distinct().ToList();
 
-            // جلب بيانات كل وحدة مع اسم وفعالية المنتج الأب الخاص بها
             var unitsData = await _unitRepo.GetAllAsync(
                 selector: u => new
                 {
@@ -107,25 +99,23 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                 },
                 predicate: u => requestedUnitIds.Contains(u.UnitId));
 
-            // التأكد أن كل الوحدات المرسلة موجودة فعلاً في قاعدة البيانات
             if (unitsData.Count != requestedUnitIds.Count)
                 return Result<string>.Failure("إحدى وحدات الأصناف المختارة غير موجودة.", 404);
 
-            // تحويل الوحدات إلى قاموس (Dictionary) للوصول الفوري إليها بالـ UnitId
             var unitsDict = unitsData.ToDictionary(u => u.UnitId);
 
-            // فحص فعالية كل وحدة وفعالية منتجها الأب
             foreach (var reqItem in request.Items)
             {
                 var u = unitsDict[reqItem.UnitId];
                 if (!u.IsActive || !u.IsProductActive)
                     return Result<string>.Failure($"الصنف ({u.ProductName} - {u.UnitName}) معطّل حالياً ولا يمكن تحويله.", 400);
+
+                if (u.PiecesPerUnit <= 0m)
+                    return Result<string>.Failure($"معامل التحويل (PiecesPerUnit) للوحدة ({u.UnitName}) غير صالح.", 400);
             }
 
-            // استخراج أرقام المنتجات المختلفة المطلوبة لجلب تكلفتها الحالية
             var distinctProductIds = unitsData.Select(u => u.ProductId).Distinct().ToList();
 
-            // جلب التكلفة الحالية لكل وحدة مطلوبة أو لوحدتها الأساسية (PiecesPerUnit == 1) من ProductPriceHistory مباشرة
             var currentPrices = await _priceHistoryRepo.GetAllAsync(
                 selector: ph => new
                 {
@@ -139,53 +129,47 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                               && (requestedUnitIds.Contains(ph.UnitId)
                                   || (distinctProductIds.Contains(ph.Unit.ProductId) && ph.Unit.PiecesPerUnit == 1m)));
 
-            // قاموس بالتكلفة المسجلة مباشرة للوحدة (إن وجدت)
             var costByUnitDict = currentPrices
                 .Where(p => requestedUnitIds.Contains(p.UnitId))
                 .GroupBy(p => p.UnitId)
                 .ToDictionary(g => g.Key, g => g.First().EffectiveCost);
 
-            // قاموس بتكلفة الحبة الأساسية للمنتج (في حال كانت التكلفة مسجلة للوحدة الأساسية فقط)
             var baseCostByProductDict = currentPrices
                 .Where(p => p.PiecesPerUnit == 1m)
                 .GroupBy(p => p.ProductId)
                 .ToDictionary(g => g.Key, g => g.First().EffectiveCost);
 
-
-            // =========================================================================
-            // 🔒 القسم 3: فتح الترانزاكشن، فحص كفاية الرصيد في المرسِل، وتوليد رقم الإذن
-            // =========================================================================
-
-            // بدء معاملة قاعدة البيانات لضمان تنفيذ الخصم والإضافة والتسجيل ككتلة واحدة
+            // 3. فتح الترانزاكشن وفحص كفاية الرصيد في الموقع المرسِل
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
-                // توحيد التوقيت العالمي للعملية كلها
                 DateTime now = _dateTime.Now;
 
-                // جلب أرصدة المخزون الحالية للأصناف المطلوبة في كلا الموقعين بنمط Tracked للتعديل
+                // 🔒 قفل أصناف المخزون بترتيب حتمي (يمنع Lost Update و Deadlock التحويلات المتعاكسة A<->B)
+                await _unitOfWork.AcquireLocksAsync(
+                    distinctProductIds.Select(LockKeys.InventoryProduct),
+                    cancellationToken);
+
+
                 var balances = await _inventoryBalanceRepo.GetListTrackedAsync(
                     b => (b.LocationId == request.FromLocationId || b.LocationId == request.ToLocationId)
                       && distinctProductIds.Contains(b.ProductId));
 
-                // فصل أرصدة الموقع المرسِل في قاموس سريع حسب ProductId
                 var fromBalancesDict = balances
                     .Where(b => b.LocationId == request.FromLocationId)
                     .ToDictionary(b => b.ProductId);
 
-                // فصل أرصدة الموقع المستلِم في قاموس سريع حسب ProductId
                 var toBalancesDict = balances
                     .Where(b => b.LocationId == request.ToLocationId)
                     .ToDictionary(b => b.ProductId);
 
-                // تجميع إجمالي الحبات المطلوبة لكل منتج (لأن العميل قد يحول كرتوناً + حبة من نفس المنتج معاً)
+                // ✅ إصلاح 2: توحيد تقريب الفحص مع حلقة الخصم
                 var requiredBaseQtyPerProduct = request.Items
                     .GroupBy(i => unitsDict[i.UnitId].ProductId)
                     .ToDictionary(
                         g => g.Key,
-                        g => Math.Round(g.Sum(i => i.Quantity * unitsDict[i.UnitId].PiecesPerUnit), 3));
+                        g => Math.Round(g.Sum(i => Math.Round(i.Quantity * unitsDict[i.UnitId].PiecesPerUnit, 3)), 3));
 
-                // التأكد من وجود رصيد كافٍ في الموقع المرسِل لكل منتج قبل بدء أي تعديل
                 foreach (var kvp in requiredBaseQtyPerProduct)
                 {
                     int productId = kvp.Key;
@@ -194,7 +178,6 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                     fromBalancesDict.TryGetValue(productId, out var fromBal);
                     decimal availableQty = fromBal?.Quantity ?? 0m;
 
-                    // إذا الرصيد أقل من المطلوب -> نلغي المعاملة ونرجع رسالة خطأ واضحة
                     if (availableQty < neededBaseQty)
                     {
                         await _unitOfWork.RollbackTransactionAsync(cancellationToken);
@@ -204,10 +187,8 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                     }
                 }
 
-                // جلب الرقم المتسلسل الجديد لإذن التحويل من الـ Sequence (مثل TRF-0000001)
                 string transferNumber = await _sequenceGenerator.GetNextTransferNumberAsync(cancellationToken);
 
-                // إنشاء كائن رأس إذن التحويل (TransferOrder)
                 var transferOrder = new TransferOrder
                 {
                     TransferNumber = transferNumber,
@@ -218,24 +199,17 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                     Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
                     IsActive = true,
                     CreatedAt = now,
-                    CreatedBy = _user.UserId,
+                    CreatedBy = userId,
                     LastModified = now,
-                    UserModified = _user.UserId
+                    UserModified = userId
                 };
 
-
-                // =========================================================================
-                // 💾 القسم 4: بناء التفاصيل، تحديث الأرصدة، توثيق InventoryLogs، والاعتماد
-                // =========================================================================
-
+                // 4. بناء التفاصيل، تحديث الأرصدة، وتوثيق حركتي TransferOut و TransferIn
                 foreach (var reqItem in request.Items)
                 {
                     var unitInfo = unitsDict[reqItem.UnitId];
-
-                    // تحويل الكمية المحولة إلى وحدات أساسية (الحبات)
                     decimal baseQty = Math.Round(reqItem.Quantity * unitInfo.PiecesPerUnit, 3);
 
-                    // تحديد التكلفة للوحدة: إن وجدت تكلفة مباشرة للوحدة نأخذها، وإلا نضرب تكلفة الحبة الأساسية × معامل التحويل
                     decimal unitCostSnapshot = 0m;
                     if (costByUnitDict.TryGetValue(reqItem.UnitId, out decimal directUnitCost) && directUnitCost > 0m)
                     {
@@ -246,7 +220,6 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                         unitCostSnapshot = MoneyCalculator.RoundDecimal(baseUnitCost * unitInfo.PiecesPerUnit);
                     }
 
-                    // 1) إضافة سطر الصنف إلى تفاصيل إذن التحويل مع حفظ اللقطات التاريخية
                     transferOrder.TransferDetails.Add(new TransferDetail
                     {
                         UnitId = reqItem.UnitId,
@@ -255,19 +228,17 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                         UnitCostSnapshot = unitCostSnapshot,
                         IsActive = true,
                         CreatedAt = now,
-                        CreatedBy = _user.UserId,
+                        CreatedBy = userId,
                         LastModified = now,
-                        UserModified = _user.UserId
+                        UserModified = userId
                     });
 
-                    // 2) خصم الكمية الأساسية من رصيد الموقع المرسِل وتحديث بيانات التعديل
                     var fromBalance = fromBalancesDict[unitInfo.ProductId];
                     fromBalance.Quantity = Math.Round(fromBalance.Quantity - baseQty, 3);
                     fromBalance.LastModified = now;
-                    fromBalance.UserModified = _user.UserId;
+                    fromBalance.UserModified = userId;
 
-                    // 3) تسجيل حركة خروج سالبة في الصندوق الأسود للمخزون (InventoryLogs) بسبب TRANSFER_OUT (3)
-                    var logOut = new InventoryLog
+                    await _inventoryLogRepo.AddAsync(new InventoryLog
                     {
                         UnitId = reqItem.UnitId,
                         Transfer = transferOrder,
@@ -278,18 +249,16 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                         LogDate = now,
                         IsActive = true,
                         CreatedAt = now,
-                        CreatedBy = _user.UserId,
+                        CreatedBy = userId,
                         LastModified = now,
-                        UserModified = _user.UserId
-                    };
-                    await _inventoryLogRepo.AddAsync(logOut);
+                        UserModified = userId
+                    });
 
-                    // 4) إضافة الكمية الأساسية لرصيد الموقع المستلِم (أو إنشاء سجل رصيد جديد إذا لم يدخل هذا المنتج للموقع من قبل)
                     if (toBalancesDict.TryGetValue(unitInfo.ProductId, out var toBalance))
                     {
                         toBalance.Quantity = Math.Round(toBalance.Quantity + baseQty, 3);
                         toBalance.LastModified = now;
-                        toBalance.UserModified = _user.UserId;
+                        toBalance.UserModified = userId;
                     }
                     else
                     {
@@ -299,16 +268,15 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                             ProductId = unitInfo.ProductId,
                             Quantity = baseQty,
                             CreatedAt = now,
-                            CreatedBy = _user.UserId,
+                            CreatedBy = userId,
                             LastModified = now,
-                            UserModified = _user.UserId
+                            UserModified = userId
                         };
                         await _inventoryBalanceRepo.AddAsync(toBalance);
                         toBalancesDict[unitInfo.ProductId] = toBalance;
                     }
 
-                    // 5) تسجيل حركة دخول موجبة في الصندوق الأسود للمخزون (InventoryLogs) بسبب TRANSFER_IN (6)
-                    var logIn = new InventoryLog
+                    await _inventoryLogRepo.AddAsync(new InventoryLog
                     {
                         UnitId = reqItem.UnitId,
                         Transfer = transferOrder,
@@ -319,31 +287,39 @@ namespace Application.Features.TransferOrders.Commands.CreateTransferOrder
                         LogDate = now,
                         IsActive = true,
                         CreatedAt = now,
-                        CreatedBy = _user.UserId,
+                        CreatedBy = userId,
                         LastModified = now,
-                        UserModified = _user.UserId
-                    };
-                    await _inventoryLogRepo.AddAsync(logIn);
+                        UserModified = userId
+                    });
                 }
 
-                // إضافة رأس إذن التحويل (ومعه تفاصيله المضافة في TransferDetails) إلى DbContext
                 await _transferRepo.AddAsync(transferOrder);
-
-                // حفظ جميع التعديلات والإضافات واعتماد المعاملة في SQL Server دفعة واحدة
                 await _unitOfWork.CommitTransactionAsync(cancellationToken);
 
-                // إرجاع رقم إذن التحويل الجديد مع رسالة النجاح
                 return Result<string>.Success(
                     data: transferNumber,
                     statusCode: 201,
                     message: $"تم تنفيذ إذن التحويل المخزني ({transferNumber}) من ({fromLoc.LocationName}) إلى ({toLoc.LocationName}) بنجاح.");
             }
+
+            catch (ConcurrencyConflictException ex)
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                return Result<string>.Failure(ex.Message, 409);
+            }
+
             catch (Exception ex)
             {
-                // التراجع الكامل عن أي تعديل عند حدوث أي خطأ مفاجئ
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                // ✅ إصلاح 3: حماية Rollback من إخفاء فحص التزامن أو الخطأ الأصلي
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل خطأ التراجع لاستكمال فحص التزامن
+                }
 
-                // فحص التزامن: ربما أُرسل نفس الـ IdempotencyKey من طلب متزامن في نفس الملي ثانية ونجح بالفعل
                 var concurrentTransferNo = await _transferRepo.GetAsync(
                     predicate: t => t.IdempotencyKey == request.IdempotencyKey,
                     selector: t => t.TransferNumber);

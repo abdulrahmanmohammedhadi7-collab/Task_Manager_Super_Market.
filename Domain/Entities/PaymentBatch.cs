@@ -31,7 +31,6 @@ namespace Domain.Entities
         // 🌟 العلاقات (Navigation Properties)
         // ==========================================
         public virtual Period? Period { get; set; } = null!;
-        public virtual User User { get; set; } = null!;
         public virtual Customer? Customer { get; set; }
 
         // علاقات التتبع

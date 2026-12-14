@@ -1,4 +1,5 @@
-﻿using Application.Features.ExpenseCategories.Commands.CreateExpenseCategory;
+﻿using API.Requests.Categories_ExpenseCategory;
+using Application.Features.ExpenseCategories.Commands.CreateExpenseCategory;
 using Application.Features.ExpenseCategories.Commands.DeactivateExpenseCategory;
 using Application.Features.ExpenseCategories.Commands.ReactivateExpenseCategory;
 using Application.Features.ExpenseCategories.Commands.UpdateExpenseCategory;
@@ -16,14 +17,7 @@ namespace API.Controllers
         private readonly IMediator _mediator;
         public ExpenseCategoriesController(IMediator mediator) => _mediator = mediator;
 
-        [HttpGet]
-        [Authorize(Policy = "VIEW_EXPENSE_CATEGORIES")]
-        public async Task<IActionResult> GetAll([FromQuery] bool? isActive, CancellationToken cancellationToken)
-        {
-            var result = await _mediator.Send(new GetExpenseCategoriesQuery(isActive), cancellationToken);
-            return HandleResult(result);
-        }
-
+      
         [HttpPost]
         [Authorize(Policy = "CREATE_EXPENSE_CATEGORY")]
         public async Task<IActionResult> Create([FromBody] CreateExpenseCategoryRequest request, CancellationToken cancellationToken)
@@ -59,8 +53,14 @@ namespace API.Controllers
             var result = await _mediator.Send(new ReactivateExpenseCategoryCommand(id), cancellationToken);
             return HandleResult(result);
         }
-    }
 
-    public sealed record CreateExpenseCategoryRequest(string Name, int? ParentCategoryId = null, bool IsTaxDeductible = true);
-    public sealed record UpdateExpenseCategoryRequest(string Name, int? ParentCategoryId, bool IsTaxDeductible);
+        [HttpGet]
+        [Authorize(Policy = "VIEW_EXPENSE_CATEGORIES")]
+        public async Task<IActionResult> GetAll([FromQuery] bool? isActive, CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetExpenseCategoriesQuery(isActive), cancellationToken);
+            return HandleResult(result);
+        }
+
+    }
 }

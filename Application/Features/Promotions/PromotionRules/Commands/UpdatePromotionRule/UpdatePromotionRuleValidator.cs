@@ -1,19 +1,11 @@
-﻿
-
-using Application.Interfaces.Persistence;
-using Domain.Entities;
-using FluentValidation;
+﻿using FluentValidation;
 
 namespace Application.Features.Promotions.PromotionRules.Commands.UpdatePromotionRule
 {
     public class UpdatePromotionRuleValidator : AbstractValidator<UpdatePromotionRuleCommand>
     {
-        private readonly IGenericRepository<PromotionRule> _ruleRepo;
-
-        public UpdatePromotionRuleValidator(IGenericRepository<PromotionRule> ruleRepo)
+        public UpdatePromotionRuleValidator()
         {
-            _ruleRepo = ruleRepo;
-
             CascadeMode = CascadeMode.StopOnFirstFailure;
 
             RuleFor(x => x.RuleId)
@@ -27,11 +19,6 @@ namespace Application.Features.Promotions.PromotionRules.Commands.UpdatePromotio
             RuleFor(x => x.RewardValue)
                 .GreaterThan(0m)
                 .WithMessage("قيمة المكافأة/الخصم (RewardValue) يجب أن تكون أكبر من الصفر.");
-
-            RuleFor(x => x.RuleId)
-                .MustAsync(async (ruleId, ct) => await _ruleRepo.AnyAsync(r => r.RuleId == ruleId))
-                .WithMessage("قاعدة العرض المطلوبة غير موجودة.")
-                .When(x => x.RuleId > 0);
         }
     }
 }

@@ -13,6 +13,7 @@ namespace Inferastructure.Data.Configurations
                 builder.HasKey(e => e.PaymentStatusId).HasName("PK__PaymentS__34F8AC1F879651E0");
 
                 builder.HasIndex(e => e.StatusName, "UQ__PaymentS__05E7698A0B6CAB0F").IsUnique();
+                builder.ToTable("PaymentStatuses", tb =>tb.HasTrigger("TRG_ProtectSystem_PaymentStatuses"));
 
                 builder.Property(e => e.PaymentStatusId).HasColumnName("PaymentStatusID");
                 builder.Property(e => e.CreatedAt)

@@ -16,6 +16,9 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.StatusName, "UQ__OrderSta__05E7698A8B17E104").IsUnique();
 
+                builder.ToTable("OrderStatuses", tb =>tb.HasTrigger("TRG_ProtectSystem_OrderStatuses"));
+
+
                 builder.Property(e => e.OrderStatusId).HasColumnName("OrderStatusID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)

@@ -16,6 +16,8 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.TypeName, "UQ_PromoTypes_TypeName").IsUnique();
 
+                builder.ToTable("PromoTypes", tb =>tb.HasTrigger("TRG_ProtectSystemPromoTypes"));
+
                 builder.Property(e => e.PromoTypeId).HasColumnName("PromoTypeID");
                 builder.Property(e => e.IsSystem).IsRequired().HasDefaultValue(false);
                 builder.Property(e => e.CreatedAt)

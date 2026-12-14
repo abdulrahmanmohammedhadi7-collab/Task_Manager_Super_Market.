@@ -12,13 +12,13 @@ namespace Inferastructure.Data.Configurations
            
                 builder.HasKey(e => e.UserId).HasName("PK__Users__1788CCAC77A8D471");
 
-                builder.ToTable(tb =>
+                builder.ToTable("Users", tb =>
                 {
-                    tb.HasTrigger("TRG_ProtectSystemUser");
-                    tb.HasTrigger("TRG_ProtectSystemUser_SoftDelete");
+                  tb.HasTrigger("TRG_ProtectSystemUser");
+                  tb.HasTrigger("TRG_ProtectSystemUser_SoftDelete");
                 });
 
-                builder.HasIndex(e => e.Username, "UQ__Users__536C85E425AC9B38").IsUnique();
+               builder.HasIndex(e => e.Username, "UQ__Users__536C85E425AC9B38").IsUnique();
 
                 builder.Property(e => e.UserId).HasColumnName("UserID");
                 builder.Property(e => e.CreatedAt)

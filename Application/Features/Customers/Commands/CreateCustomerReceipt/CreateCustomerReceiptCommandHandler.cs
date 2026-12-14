@@ -1,4 +1,5 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
 using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
@@ -8,20 +9,6 @@ using Domain.Entities_Views;
 using MediatR;
 
 namespace Application.Features.Customers.Commands.CreateCustomerReceipt;
-
-
-/// <summary>
-/// هذا المايسترو (Handler) مسؤول عن معالجة "سندات القبض المستقلة" لسداد مديونيات العملاء القديمة:
-/// 1. المرحلة الأولى (في الرام وخارج الترانزاكشن):
-///    - التحقق من صلاحية الوردية وملكيتها للكاشير الحالي.
-///    - جلب أسعار الصرف وطرق الدفع من الـ Cache وفحص العملات الأجنبية.
-///    - جلب الحسابات البنكية دفعة واحدة (Bulk Fetch) وفحص توافقها مع طرق الدفع، ومنع تكرار رقم المرجع (ReferenceNumber).
-/// 2. المرحلة الثانية (داخل الترانزاكشن لمنع التزامن Concurrency):
-///    - فحص رصيد مديونية العميل الفعلي من الـ View والتأكد أن المبلغ المدفوع لا يتجاوزه.
-///    - جلب فواتير العميل غير المسددة (سواء المحددة من العميل أو جميع الفواتير بنظام الأقدم فالأقدم FIFO).
-///    - التحقق من سلامة البيانات المحاسبية للتخصيصات السابقة.
-///    - إنشاء حزمة الدفع (PaymentBatch) وسندات القبض (CashTransactions) وتوزيع المبالغ على الفواتير (PaymentAllocations) وتحديث حالة كل فاتورة.
-/// </summary>
 
 
 
@@ -162,9 +149,9 @@ public class CreateCustomerReceiptCommandHandler : IRequestHandler<CreateCustome
 
         var fetchedAccounts = await _financialAccountRepo.GetAllAsync(
             predicate: a => allUsedAccountIds.Contains(a.AccountId),
-            selector: a => new { a.AccountId, a.IsActive, a.AccountTypeId }
+            selector: a => new { a.AccountId, a.IsActive, a.AccountTypeId, a.BaseCurrencyId }
         );
-        var accountsDict = fetchedAccounts.ToDictionary(a => a.AccountId, a => (a.IsActive, a.AccountTypeId));
+        var accountsDict = fetchedAccounts.ToDictionary(a => a.AccountId, a => (a.IsActive, a.AccountTypeId, a.BaseCurrencyId));
 
 
         // 5. فحص عدم تكرار ثلاثية (MethodId + AccountId + ReferenceNumber) في قاعدة البيانات
@@ -216,6 +203,9 @@ public class CreateCustomerReceiptCommandHandler : IRequestHandler<CreateCustome
             if (!FinancialRoutingHelper.IsAccountCompatibleWithMethod(pay.MethodId, accountInfo.AccountTypeId))
                 return Result<string>.Failure($"الحساب المالي المختار لا يتوافق مع طريقة الدفع ({method.MethodName})!");
 
+            if (finalAccountId != SystemAccountConsts.MainCashAccountId && pay.CurrencyId != accountInfo.BaseCurrencyId)
+                return Result<string>.Failure($"الحساب المالي رقم {finalAccountId} مخصص لعملة أخرى ولا يقبل عملة هذه الدفعة!");
+
             decimal rate = pay.CurrencyId != CurrencyConsts.YER ? activeExchangeRates[pay.CurrencyId] : 1m;
             decimal payAmountYER = MoneyCalculator.RoundDecimal(pay.Amount * rate);
             totalReceiptAmountYER = MoneyCalculator.RoundDecimal(totalReceiptAmountYER + payAmountYER);
@@ -229,8 +219,26 @@ public class CreateCustomerReceiptCommandHandler : IRequestHandler<CreateCustome
         await _unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
-             // 1. جلب بيانات العميل ورصيد ديونه الفعلي اللحظي من الـ View (View_CustomerFullDetails)
-               var customerInfo = await _customerRepo.GetCustomerDetailsWithBalanceAsync(request.CustomerId);
+
+            // 🔒 قفل الوردية والعميل معاً لمنع تداخل توزيع FIFO وسندات القبض المتزامنة أو الفواتير الآجلة لنفس العميل
+            await _unitOfWork.AcquireLocksAsync(
+                new[]
+                {
+                    LockKeys.Period(request.PeriodId),
+                    LockKeys.Customer(request.CustomerId)
+                },
+                cancellationToken);
+
+            // 🛡️ إعادة فحص أن الوردية ما زالت مفتوحة وفعالة داخل القفل
+            if (await _periodRepo.AnyAsync(p => p.PeriodId == request.PeriodId && (p.IsClosed || !p.IsActive)))
+            {
+                await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                return Result<string>.Failure("عفواً، وردية العمل المحددة غير صالحة أو تم إغلاقها.");
+            }
+
+
+            // 1. جلب بيانات العميل ورصيد ديونه الفعلي اللحظي من الـ View (View_CustomerFullDetails)
+            var customerInfo = await _customerRepo.GetCustomerDetailsWithBalanceAsync(request.CustomerId);
 
             // إذا كان العميل غير موجود أو تم إيقاف حسابه -> نتراجع عن الترانزاكشن ونرفض العملية
             if (customerInfo == null || !customerInfo.IsActive)
@@ -500,27 +508,25 @@ public class CreateCustomerReceiptCommandHandler : IRequestHandler<CreateCustome
                 statusCode: 200,
                 message: $"تم قبض مبلغ ({totalReceiptAmountYER} ريال) وتخصيصه لسداد مديونية العميل بنجاح.");
         }
+
+        catch (ConcurrencyConflictException ex)
+        {
+            try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+            return Result<string>.Failure(ex.Message, 409);
+        }
+
         catch (Exception ex)
         {
-            // التراجع الكامل عن الترانزاكشن باستخدام CancellationToken.None لضمان تنفيذ التراجع حتى لو انقطع اتصال العميل
-            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
 
-            // 🛡️ معالجة التزامن (Race Condition): لو وصل طلبان بنفس المفتاح في نفس الملي ثانية، 
-            // وأحدهما حفظ والآخر اصطدم بالـ Unique Index في الداتا بيز، نرجع رقم السند المحفوظ بسلام!
             var concurrentBatchId = await _batchRepo.GetAsync(
                 predicate: b => b.IdempotencyKey == request.IdempotencyKey,
-                selector: b => (int?)b.PaymentBatchID
-            );
+                selector: b => (int?)b.PaymentBatchID);
 
             if (concurrentBatchId.HasValue)
-            {
-                return Result<string>.SuccessWithNote(
-                    $"REC-{concurrentBatchId.Value}",
-                    true,
-                    "تم تنفيذ سند القبض مسبقاً.");
-            }
+                return Result<string>.SuccessWithNote($"REC-{concurrentBatchId.Value}", true, "تم تنفيذ سند القبض مسبقاً.");
 
-            return Result<string>.Failure($"حدث خطأ داخلي أثناء حفظ سند القبض: {ex.Message}");
+            return Result<string>.Failure($"حدث خطأ داخلي أثناء حفظ سند القبض: {ex.Message}", 500);
         }
     }
 

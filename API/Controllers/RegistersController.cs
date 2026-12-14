@@ -67,20 +67,21 @@ namespace API.Controllers
             return HandleResult(result);
         }
 
-        // 6. جلب الأجهزة المتاحة فقط لشاشة فتح الوردية (للكاشير)
+        // 6. جلب الأجهزة المتاحة لشاشة فتح الوردية
         [HttpGet("available")]
-        [Authorize(Policy = "OPEN_PERIOD")]
+        [Authorize(Policy = "VIEW_AVAILABLE_REGISTERS")]
         public async Task<IActionResult> GetAvailableRegisters([FromQuery] int? locationId,CancellationToken cancellationToken)
         {
-            var query = new GetRegistersQuery();
+            // تمرير الموقع المحدد إلى الاستعلام
+            var query = new GetRegistersQuery(locationId);
 
             var result = await _mediator.Send(query, cancellationToken);
+
             return HandleResult(result);
         }
-
         // 3. جلب تفاصيل جهاز كاشير واحد
         [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_REGISTER_BY_ID")]
+        [Authorize(Policy = "VIEW_REGISTER_BY_ID")]
         public async Task<IActionResult> GetRegisterById(int id,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetRegisterByIdQuery(id), cancellationToken);

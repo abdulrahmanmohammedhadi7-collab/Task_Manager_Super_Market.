@@ -147,19 +147,17 @@ namespace Application.Services
 
                     // נجلب الحساب المالي מمن قاعدة البيانات Cache للحسابات)
                     var account = await _financialAccountRepo.GetAsync(
-
-                         predicate: u => u.AccountId == pay.AccountId,
-
-                         selector: p => new { p.IsActive, p.AccountTypeId });
+                                  predicate: u => u.AccountId == pay.AccountId,
+                                 selector: p => new { p.IsActive, p.AccountTypeId, p.BaseCurrencyId });
 
                     if (account == null || !account.IsActive)
                         return Result<PaymentProcessingResult>.Failure("الحساب المالي المختار للشبكة غير موجود أو معطل.");
 
-                    // ✅ الجديد الذي يفحص التوافق الكامل (بنك مع تحويل، شبكة مع بنك/ائتمان):
                     if (!FinancialRoutingHelper.IsAccountCompatibleWithMethod(pay.MethodId, account.AccountTypeId))
                         return Result<PaymentProcessingResult>.Failure($"الحساب المالي المختار لا يتوافق مع طريقة الدفع ({method.MethodName})!");
 
-                    finalAccountId = pay.AccountId;
+                    if (pay.AccountId != SystemAccountConsts.MainCashAccountId && pay.CurrencyId != account.BaseCurrencyId)
+                        return Result<PaymentProcessingResult>.Failure($"الحساب المالي المختار مخصص لعملة أخرى ولا يقبل عملة هذه الدفعة!");
                 }
 
 
@@ -269,14 +267,12 @@ namespace Application.Services
                     return Result<PaymentProcessingResult>.Failure(
                         "لا يمكن أن يتجاوز المبلغ المدفوع عبر التحويل البنكي أو الشبكة إجمالي قيمة الفاتورة.");
 
-                // أ-2) التأكد من كفاية رصيد درج الصندوق الرئيسي (بما فيه النقد المسلم الآن) لإرجاع الباقي
-                var drawerBalances = await _financialAccountRepo.GetAccountBalancesAsync(new[] { SystemAccountConsts.MainCashAccountId });
-                drawerBalances.TryGetValue(SystemAccountConsts.MainCashAccountId, out decimal currentDrawerBalanceYER);
+
+                decimal currentDrawerBalanceYER = await _financialAccountRepo.GetPeriodCashDrawerBalanceAsync(periodId);
 
                 if (returnedChangeYER > (currentDrawerBalanceYER + totalCashTenderedYER))
                     return Result<PaymentProcessingResult>.Failure(
-                        $"رصيد درج الصندوق الرئيسي لا يكفي لإرجاع الباقي ({returnedChangeYER} ريال).");
-
+                        $"رصيد درج الوردية الحالية ({currentDrawerBalanceYER} ريال) لا يكفي لإرجاع الباقي ({returnedChangeYER} ريال).");
 
                 // أ) نحسب الباقي المستحق للعميل
                 returnedChangeYER = totalPaidBaseYER - totalOrderAmountYER;

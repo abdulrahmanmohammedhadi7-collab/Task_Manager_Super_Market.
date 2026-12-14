@@ -34,18 +34,17 @@ public class CategoryRepository : GenericRepository<Category>, ICategoryReposito
         if (!trackChanges) query = query.AsNoTracking();
         return await query.Where(c => ids.Contains(c.CategoryId)).ToListAsync();
     }
-
     public async Task<IReadOnlyList<CategorySummaryDto>> GetLeafCategoriesAsync()
     {
         return await _dbSet
-          .AsNoTracking()
-          .Where(c => c.IsActive == true && !c.InverseParentCategory.Any(child => child.IsActive == true))
-          .Select(c => new CategorySummaryDto(
-               c.CategoryId,
-               c.Name,
-               c.ParentCategoryId))
-              .OrderBy(c => c.Name)
-              .ToListAsync();
+            .AsNoTracking()
+            .Where(c => c.IsActive == true && !c.InverseParentCategory.Any(child => child.IsActive == true))
+            .OrderBy(c => c.Name) // ✅ قبل Select
+            .Select(c => new CategorySummaryDto(
+                c.CategoryId,
+                c.Name,
+                c.ParentCategoryId))
+            .ToListAsync();
     }
 
     public async Task<IReadOnlyList<CategoryTreeDto>> GetCategoryTreeAsync()

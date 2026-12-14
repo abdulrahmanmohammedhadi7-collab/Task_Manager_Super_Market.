@@ -3,7 +3,6 @@ using Inferastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
-
 namespace Inferastructure.Services
 {
     public class ExchangeRateCacheService : IExchangeRateCacheService
@@ -11,6 +10,7 @@ namespace Inferastructure.Services
         private readonly AppDbContext _context;
         private readonly IMemoryCache _cache;
         private const string CACHE_KEY = "ActiveExchangeRates";
+        private static readonly SemaphoreSlim _cacheLock = new(1, 1);
 
         public ExchangeRateCacheService(AppDbContext context, IMemoryCache cache)
         {
@@ -20,32 +20,39 @@ namespace Inferastructure.Services
 
         public async Task<Dictionary<int, decimal>> GetActiveRatesAsync()
         {
-            // 1. محاولة القراءة من الرام
-            if (!_cache.TryGetValue(CACHE_KEY, out Dictionary<int, decimal>? rates) || rates == null)
+            // 1. مسار سريع بدون قفل (Fast Path)
+            if (_cache.TryGetValue(CACHE_KEY, out Dictionary<int, decimal>? rates) && rates != null)
+                return rates;
+
+            // 2. حماية ضد Cache Stampede عند انتهاء الكاش أو مسحه
+            await _cacheLock.WaitAsync();
+            try
             {
-                // 2. إذا غير موجود، استعلام سريع (Projection) من الداتا بيز
+                if (_cache.TryGetValue(CACHE_KEY, out rates) && rates != null)
+                    return rates;
+
                 rates = await _context.ExchangeRates
                     .AsNoTracking()
                     .Where(r => r.IsCurrent && r.IsActive && r.Currency.IsActive)
                     .ToDictionaryAsync(r => r.CurrencyId, r => r.RateToLocal);
 
-                // 3. ضبط وقت بقاء البيانات في الرام 
-                // أسعار الصرف تتغير، لهذا نضع مدة قصيرة نسبياً (مثلاً: 30 دقيقة)
                 var cacheOptions = new MemoryCacheEntryOptions
                 {
                     AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(8)
                 };
 
                 _cache.Set(CACHE_KEY, rates, cacheOptions);
+                return rates;
             }
-
-            return rates;
-
+            finally
+            {
+                _cacheLock.Release();
+            }
         }
 
         public void ClearCache()
         {
-            _cache.Remove(CACHE_KEY); // يمسح السعر القديم من الرام فوراً!
+            _cache.Remove(CACHE_KEY);
         }
     }
 }

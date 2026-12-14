@@ -115,8 +115,6 @@ public class AppDbContext : DbContext
 
     public virtual DbSet<UserRole> UserRoles { get; set; }
 
-    public virtual DbSet<ViewCurrentSarrate> ViewCurrentSarrates { get; set; }
-
     public virtual DbSet<ViewInventoryValuation> ViewInventoryValuations { get; set; }
 
     public DbSet<ViewSupplierFullDetails> ViewSupplierFullDetails { get; set; }

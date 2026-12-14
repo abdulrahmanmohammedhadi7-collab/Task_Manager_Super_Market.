@@ -21,9 +21,7 @@ namespace API.Controllers
 
         [HttpPost]
         [Authorize(Policy = "CREATE_ROLE")]
-        public async Task<IActionResult> CreateRole(
-            [FromBody] CreateRoleRequest request,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new CreateRoleCommand(request.RoleName, request.PermissionIds), cancellationToken);
             return HandleResult(result);
@@ -31,10 +29,7 @@ namespace API.Controllers
 
         [HttpPut("{id:int}")]
         [Authorize(Policy = "UPDATE_ROLE")]
-        public async Task<IActionResult> UpdateRole(
-            int id,
-            [FromBody] UpdateRoleRequest request,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> UpdateRole(int id,[FromBody] UpdateRoleRequest request,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new UpdateRoleCommand(id, request.RoleName, request.PermissionIds), cancellationToken);
             return HandleResult(result);
@@ -42,9 +37,7 @@ namespace API.Controllers
 
         [HttpPut("{id:int}/deactivate")]
         [Authorize(Policy = "DEACTIVATE_ROLE")]
-        public async Task<IActionResult> DeactivateRole(
-            int id,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> DeactivateRole(int id,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new DeactivateRoleCommand(id), cancellationToken);
             return HandleResult(result);
@@ -52,9 +45,7 @@ namespace API.Controllers
 
         [HttpPut("{id:int}/reactivate")]
         [Authorize(Policy = "REACTIVATE_ROLE")]
-        public async Task<IActionResult> ReactivateRole(
-            int id,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> ReactivateRole(int id, CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new ReactivateRoleCommand(id), cancellationToken);
             return HandleResult(result);
@@ -63,9 +54,7 @@ namespace API.Controllers
 
         [HttpGet]
         [Authorize(Policy = "GET_ALL_ROLES")]
-        public async Task<IActionResult> GetAllRoles(
-            [FromQuery] bool? isActive,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> GetAllRoles([FromQuery] bool? isActive,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetRolesQuery(isActive), cancellationToken);
             return HandleResult(result);
@@ -73,9 +62,7 @@ namespace API.Controllers
 
         [HttpGet("{id:int}")]
         [Authorize(Policy = "GET_ROLE_BY_ID")]
-        public async Task<IActionResult> GetRoleById(
-            int id,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> GetRoleById(int id,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetRoleByIdQuery(id), cancellationToken);
             return HandleResult(result);

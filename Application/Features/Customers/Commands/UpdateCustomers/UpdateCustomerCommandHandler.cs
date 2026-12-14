@@ -29,9 +29,9 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
                 return Result<bool>.Failure("لا يمكن تعديل العميل لانه غير موجود", 404);
 
             if (!customer.IsActive)
-             return Result<bool>.SuccessWithNote(true,wasAlreadyInState : true,"لا يمكن تعديل العميل لأنه معطّل. قم بتفعيله أولاً.");
+                return Result<bool>.Failure("لا يمكن تعديل العميل لأنه معطّل. قم بتفعيله أولاً.", 400);
 
-          
+
 
             customer.Name = request.Name.Trim();
             customer.Phone = request.Phone.Trim();

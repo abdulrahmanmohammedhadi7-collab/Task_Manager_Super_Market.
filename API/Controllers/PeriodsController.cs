@@ -30,7 +30,6 @@ namespace API.Controllers
             return HandleResult(result);
         }
 
-        // 2. إغلاق وردية وتسوية الصندوق (الإغلاق لوردية غيره محمي بـ FORCE_CLOSE_PERIOD داخل الهاندلر)
         [HttpPost("{id:int}/close")]
         [Authorize(Policy = "CLOSE_PERIOD")]
         public async Task<IActionResult> ClosePeriod(int id, [FromBody] ClosePeriodRequest request, CancellationToken cancellationToken)
@@ -42,7 +41,7 @@ namespace API.Controllers
 
         // 3. تعطيل وردية خاطئة فارغة (للمدير فقط)
         [HttpPut("{id:int}/deactivate")]
-        [Authorize(Policy = "DEACTIVAT_PERIOD")]
+        [Authorize(Policy = "DEACTIVATE_PERIOD")]
         public async Task<IActionResult> DeactivatePeriod(int id, CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new DeactivatePeriodCommand(id), cancellationToken);
@@ -51,7 +50,7 @@ namespace API.Controllers
 
         // 4. جلب الوردية المفتوحة الحالية للكاشير
         [HttpGet("current")]
-        [Authorize(Policy = "OPEN_PERIOD")]
+        [Authorize(Policy = "VIEW_OPEND_PERIOD")]
         public async Task<IActionResult> GetCurrentOpenPeriod(CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetCurrentOpenPeriodQuery(), cancellationToken);
@@ -69,7 +68,7 @@ namespace API.Controllers
 
         // 3. جلب تقرير الوردية الشامل (X-Report / Z-Report)
         [HttpGet("{id:int}/summary")]
-        [Authorize(Policy = "VIEW_PERIOD_SUMMARY")]
+        [Authorize(Policy = "VIEW_PERIOD_BY_ID")]
         public async Task<IActionResult> GetPeriodSummaryById(int id, CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetPeriodSummaryByIdQuery(id), cancellationToken);

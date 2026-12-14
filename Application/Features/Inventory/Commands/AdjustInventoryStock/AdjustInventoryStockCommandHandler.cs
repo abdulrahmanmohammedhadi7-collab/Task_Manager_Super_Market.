@@ -1,4 +1,6 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
+using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Domain.Entities;
@@ -70,6 +72,12 @@ namespace Application.Features.Inventory.Commands.AdjustInventoryStock
             {
                 DateTime now = _dateTime.Now;
 
+                // 🔒 قفل المخزون للمنتج قبل قراءة الرصيد وتطبيق التسوية الجردية
+                await _unitOfWork.AcquireLocksAsync(
+                    new[] { LockKeys.InventoryProduct(unit.ProductId) },
+                    cancellationToken);
+
+
                 var balance = await _balanceRepo.GetTrackedAsync(
                     b => b.LocationId == request.LocationId && b.ProductId == unit.ProductId);
 
@@ -129,6 +137,13 @@ namespace Application.Features.Inventory.Commands.AdjustInventoryStock
                     200,
                     $"تم تنفيذ التسوية الجردية للصنف ({unit.ProductName}) بنجاح. الرصيد الجديد: {newQty} حبة.");
             }
+
+            catch (ConcurrencyConflictException ex)
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                return Result<decimal>.Failure(ex.Message, 409);
+            }
+
             catch (Exception ex)
             {
                 await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);

@@ -29,6 +29,9 @@ namespace Application.Features.Registers.Commands.CreateRegister
         public async Task<Result<int>> Handle(CreateRegisterCommand request, CancellationToken cancellationToken)
         {
 
+            if (_user.UserId <= 0)
+                return Result<int>.Failure("المستخدم غير مصرح له.", 403);
+
             // 1. فحص صحة الروابط: هل الفرع موجود وفعال؟
             var locationStatus = await _locationRepo.GetAsync(
                   predicate: l => l.LocationId == request.LocationId, // (وفي ActivateRegister استخدم register.LocationId)

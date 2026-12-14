@@ -25,7 +25,6 @@ namespace Inferastructure.Data.Configurations
             builder.Property(e => e.OrderId).HasColumnName("OrderID");
             builder.Property(e => e.ReceiptNumber).HasMaxLength(50);
             builder.Property(o => o.IdempotencyKey).IsRequired();
-            builder.Property(e => e.OriginalOrderId).HasColumnName("OriginalOrderID");
             builder.Property(e => e.CustomerId).HasColumnName("CustomerID");
             builder.Property(e => e.PeriodId).HasColumnName("PeriodID");
             builder.Property(e => e.OrderTypeId).HasColumnName("OrderTypeID");
@@ -77,10 +76,6 @@ namespace Inferastructure.Data.Configurations
                     .HasForeignKey(d => d.OrderTypeId)
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK__Orders__OrderTyp__090A5324");
-
-                builder.HasOne(d => d.OriginalOrder).WithMany(p => p.InverseOriginalOrder)
-                    .HasForeignKey(d => d.OriginalOrderId)
-                    .HasConstraintName("FK__Orders__Original__0539C240");
 
                 builder.HasOne(d => d.PaymentStatus).WithMany(p => p.Orders)
                     .HasForeignKey(d => d.PaymentStatusId)

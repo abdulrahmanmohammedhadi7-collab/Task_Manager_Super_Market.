@@ -29,7 +29,7 @@ namespace Infrastructure.Persistence.Configurations
 
 
             builder.Property(e => e.PeriodID).HasColumnName("PeriodID");
-            builder.Property(pb => pb.IdempotencyKey).HasColumnType("uniqueidentifier").IsRequired(false);
+            builder.Property(pb => pb.IdempotencyKey).HasColumnType("uniqueidentifier").IsRequired();
             builder.Property(e => e.CustomerID).HasColumnName("CustomerID");
             builder.Property(e => e.SupplierId).HasColumnName("SupplierId");
             builder.Property(e => e.BatchType).IsRequired().HasMaxLength(20);

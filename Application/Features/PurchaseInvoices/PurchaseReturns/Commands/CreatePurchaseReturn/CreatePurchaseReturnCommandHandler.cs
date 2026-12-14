@@ -1,4 +1,5 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
 using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
@@ -24,6 +25,7 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
         private readonly IFinancialAccountRepository _financialAccountRepo;
         private readonly IPaymentMethodCacheService _paymentMethodCache;
         private readonly ISequenceGenerator _sequenceGenerator;
+        private readonly IPurchaseInventoryService _purchaseInventoryService;
         private readonly IDateTimeProvider _dateTime;
         private readonly ICurrentUserService _user;
         private readonly IUnitOfWork _unitOfWork;
@@ -45,7 +47,8 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
             ISequenceGenerator sequenceGenerator,
             IDateTimeProvider dateTime,
             ICurrentUserService user,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            IPurchaseInventoryService purchaseInventoryService)
         {
             _returnRepo = returnRepo;
             _returnItemRepo = returnItemRepo;
@@ -64,6 +67,7 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
             _dateTime = dateTime;
             _user = user;
             _unitOfWork = unitOfWork;
+            _purchaseInventoryService = purchaseInventoryService;
         }
 
         public async Task<Result<string>> Handle(CreatePurchaseReturnCommand request, CancellationToken cancellationToken)
@@ -82,6 +86,16 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
             if (existingReturnNo != null)
                 return Result<string>.SuccessWithNote(existingReturnNo, true, "تم تنفيذ مرتجع المشتريات هذا مسبقاً.");
 
+            if (request.Items == null || request.Items.Count == 0)
+                return Result<string>.Failure("يجب تحديد صنف واحد على الأقل لإرجاعه.", 400);
+
+            if (request.PeriodId.HasValue && request.PeriodId.Value <= 0)
+                return Result<string>.Failure("رقم الوردية المحدد غير صالح.", 400);
+
+            var requestedDetailIdsCheck = request.Items.Select(i => i.DetailId).Distinct().ToList();
+            if (requestedDetailIdsCheck.Count != request.Items.Count)
+                return Result<string>.Failure("لا يمكن تكرار نفس سطر الفاتورة أكثر من مرة في نفس مرتجع المشتريات.", 400);
+
             var requestedReasonIds = request.Items.Select(i => i.ReasonTypeId).Distinct().ToList();
             var validReasons = await _reasonRepo.GetAllAsync(
                 selector: r => r.ReasonTypeId,
@@ -96,6 +110,17 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
+
+                var initialLocks = new List<string>
+                {
+                    LockKeys.PurchaseInvoiceDocument(request.PurchaseInvoiceId)
+                };
+
+                if (request.PeriodId.HasValue)
+                    initialLocks.Add(LockKeys.Period(request.PeriodId.Value));
+
+                await _unitOfWork.AcquireLocksAsync(initialLocks, cancellationToken);
+
                 var originalInvoice = await _invoiceRepo.GetTrackedAsync(
                     i => i.InvoiceId == request.PurchaseInvoiceId && i.IsActive);
 
@@ -104,6 +129,11 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
                     await _unitOfWork.RollbackTransactionAsync(cancellationToken);
                     return Result<string>.Failure("فاتورة المشتريات الأصلية غير موجودة أو ملغاة.", 404);
                 }
+
+                // 🔒 قفل المورد (03:SUPP بعد 01:PERIOD و 02:DOC) لمنع تداخل إطفاء الدين بالمرتجع مع سند سداد FIFO متزامن
+                await _unitOfWork.AcquireLocksAsync(
+                    new[] { LockKeys.Supplier(originalInvoice.SupplierId) },
+                    cancellationToken);
 
                 int targetLocationId = request.LocationId ?? originalInvoice.LocationId;
                 if (!await _locationRepo.AnyAsync(l => l.LocationId == targetLocationId && l.IsActive))
@@ -227,6 +257,12 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
                     .ToDictionary(g => g.Key, g => Math.Round(g.Sum(x => x.BasePiecesToDeduct), 3));
 
                 var productIds = neededPerProduct.Keys.ToList();
+
+                // 🔒 قفل أصناف المخزون والـ WAC (05:INV بعد 02:DOC -> يستحيل الـ Deadlock)
+                await _unitOfWork.AcquireLocksAsync(
+                    productIds.Select(LockKeys.InventoryProduct),
+                    cancellationToken);
+
                 var balances = await _inventoryBalanceRepo.GetListTrackedAsync(
                     b => b.LocationId == targetLocationId && productIds.Contains(b.ProductId));
                 var balancesDict = balances.ToDictionary(b => b.ProductId);
@@ -292,18 +328,27 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
                             $"قيمة المرتجع ({totalCreditOriginal}) تتجاوز الدين المتبقي للمورد ({currentUnpaidDebtOrig})؛ يرجى تحديد الحساب المالي وطريقة الاستلام لاسترداد الفرق ({cashRefundFromSupplierOrig}).", 400);
                     }
 
-                    bool accActive = await _financialAccountRepo.AnyAsync(a => a.AccountId == request.CashRefundAccountId.Value && a.IsActive);
-                    if (!accActive)
+                    var refundAccount = await _financialAccountRepo.GetAsync(
+                                  predicate: a => a.AccountId == request.CashRefundAccountId.Value,
+                                  selector: a => new { a.IsActive, a.AccountTypeId, a.BaseCurrencyId });
+
+                    if (refundAccount == null || !refundAccount.IsActive)
                     {
                         await _unitOfWork.RollbackTransactionAsync(cancellationToken);
                         return Result<string>.Failure("الحساب المالي المحدد لاستلام المبلغ المسترد غير موجود أو معطّل.", 400);
                     }
 
                     var methodsDict = await _paymentMethodCache.GetActivePaymentMethodsAsync();
-                    if (!methodsDict.TryGetValue(request.CashRefundMethodId.Value, out var methodInfo))
+                    if (methodsDict == null || !methodsDict.TryGetValue(request.CashRefundMethodId.Value, out var methodInfo))
                     {
                         await _unitOfWork.RollbackTransactionAsync(cancellationToken);
                         return Result<string>.Failure("طريقة الدفع المحددة غير موجودة أو معطّلة.", 400);
+                    }
+
+                    if (!FinancialRoutingHelper.IsAccountCompatibleWithMethod(request.CashRefundMethodId.Value, refundAccount.AccountTypeId))
+                    {
+                        await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                        return Result<string>.Failure($"الحساب المالي المختار لا يتوافق محاسبياً مع طريقة الدفع ({methodInfo.MethodName})!", 400);
                     }
 
                     if (methodInfo.RequiresReference == true && string.IsNullOrWhiteSpace(request.CashRefundReferenceNumber))
@@ -330,6 +375,12 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
                             await _unitOfWork.RollbackTransactionAsync(cancellationToken);
                             return Result<string>.Failure("الوردية المحددة غير صالحة أو مغلقة أو تخص كاشيراً آخر.", 400);
                         }
+                    }
+                    else if (originalInvoice.CurrencyId != refundAccount.BaseCurrencyId)
+                    {
+                        await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                        return Result<string>.Failure(
+                            "الحساب المالي المختار لاستلام المبلغ المسترد مخصص لعملة مختلفة عن عملة فاتورة الشراء!", 400);
                     }
                 }
 
@@ -402,6 +453,18 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
                     });
                 }
 
+                // ✅ إعادة حساب متوسط التكلفة المرجح (WAC) بعد مرتجع المشتريات
+                var costAdjustments = calculatedItems
+                    .GroupBy(x => x.ProductId)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => (
+                            BasePieces: Math.Round(g.Sum(x => x.BasePiecesToDeduct), 3),
+                            ValueYER: g.Sum(x => x.LineRefundYER)
+                        ));
+
+                await _purchaseInventoryService.AdjustCostOnReversalAsync(costAdjustments, isAddingBack: false, userId, now);
+
                 await _returnRepo.AddAsync(purchaseReturn);
 
                 // تحديث حالة دفع الفاتورة الأصلية إذا أطفأ المرتجع كامل دينها
@@ -444,14 +507,25 @@ namespace Application.Features.PurchaseInvoices.PurchaseReturns.Commands.CreateP
 
                 await _unitOfWork.CommitTransactionAsync(cancellationToken);
 
-                return Result<string>.Success(
-                    returnNumber,
-                    201,
-                    $"تم حفظ مرتجع المشتريات ({returnNumber}) بنجاح. (المخصوم من الدين: {deductedFromDebtOrig}، المسترد من المورد: {cashRefundFromSupplierOrig}).");
+                return Result<string>.Success(returnNumber,201,$"تم حفظ مرتجع المشتريات ({returnNumber}) بنجاح. (المخصوم من الدين: {deductedFromDebtOrig}، المسترد من المورد: {cashRefundFromSupplierOrig}).");
             }
+
+            catch (ConcurrencyConflictException ex)
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                return Result<string>.Failure(ex.Message, 409);
+            }
+
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل فشل Rollback حتى نستمر في فحص التزامن وإرجاع الخطأ الصحيح
+                }
 
                 var concurrentNo = await _returnRepo.GetAsync(
                     predicate: r => r.IdempotencyKey == request.IdempotencyKey,

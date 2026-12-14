@@ -1,4 +1,6 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
+using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Domain.Constants;
@@ -71,28 +73,66 @@ namespace Application.Features.CashTransactions.Commands.CancelCashTransaction
                     return Result<bool>.Failure("لا يمكن إلغاء حركة مالية مسجلة في درج الكاشير ضمن وردية مغلقة وجُردت بالفعل.", 409);
             }
 
-            DateTime now = _dateTime.Now;
-            string? cancelNote = string.IsNullOrWhiteSpace(request.Reason) ? null : $"[إلغاء]: {request.Reason.Trim()}";
-
-            foreach (var item in targetsToCancel)
+            await _unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
             {
-                item.IsActive = false;
-                item.DeactivatedByUserId = userId;
-                item.DeactivatedDate = now;
-                item.LastModified = now;
-                item.UserModified = userId;
+                // 🔒 قفل المستند + الحسابات المتأثرة + الورديات المتأثرة (لمنع Double Cancel أو تداخل إغلاق الوردية)
+                var lockKeys = targetsToCancel
+                    .Select(c => LockKeys.FinancialAccount(c.AccountId))
+                    .Concat(drawerPeriodIds.Select(LockKeys.Period))
+                    .Append(LockKeys.CashTransactionDocument(tx.TransactionId));
 
-                if (cancelNote != null)
-                    item.Notes = string.IsNullOrWhiteSpace(item.Notes) ? cancelNote : $"{item.Notes} | {cancelNote}";
+                await _unitOfWork.AcquireLocksAsync(lockKeys, cancellationToken);
+
+                if (await _cashRepo.AnyAsync(c => c.TransactionId == tx.TransactionId && !c.IsActive))
+                {
+                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    return Result<bool>.Failure("الحركة المالية ملغاة مسبقاً.", 409);
+                }
+
+                if (drawerPeriodIds.Count > 0 && await _periodRepo.AnyAsync(p => drawerPeriodIds.Contains(p.PeriodId) && p.IsClosed))
+                {
+                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    return Result<bool>.Failure("لا يمكن إلغاء حركة مالية مسجلة في درج الكاشير ضمن وردية مغلقة وجُردت بالفعل.", 409);
+                }
+
+                DateTime now = _dateTime.Now;
+                string? cancelNote = string.IsNullOrWhiteSpace(request.Reason) ? null : $"[إلغاء]: {request.Reason.Trim()}";
+
+                foreach (var item in targetsToCancel)
+                {
+                    item.IsActive = false;
+                    item.DeactivatedByUserId = userId;
+                    item.DeactivatedDate = now;
+                    item.LastModified = now;
+                    item.UserModified = userId;
+
+                    if (cancelNote != null)
+                    {
+                        string combined = string.IsNullOrWhiteSpace(item.Notes) ? cancelNote : $"{item.Notes} | {cancelNote}";
+                        item.Notes = combined.Length > 1000 ? combined[..1000] : combined;
+                    }
+                }
+
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.CommitTransactionAsync(cancellationToken);
+
+                string msg = tx.TransferGroupId.HasValue
+                    ? "تم إلغاء قيد التحويل المالي (الطرفين معاً) بنجاح."
+                    : "تم إلغاء الحركة المالية بنجاح.";
+
+                return Result<bool>.Success(true, 200, msg);
             }
-
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-            string msg = tx.TransferGroupId.HasValue
-                ? "تم إلغاء قيد التحويل المالي (الطرفين معاً) بنجاح."
-                : "تم إلغاء الحركة المالية بنجاح.";
-
-            return Result<bool>.Success(true, 200, msg);
+            catch (ConcurrencyConflictException ex)
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                return Result<bool>.Failure(ex.Message, 409);
+            }
+            catch
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                throw;
+            }
         }
-    }
+        }
 }

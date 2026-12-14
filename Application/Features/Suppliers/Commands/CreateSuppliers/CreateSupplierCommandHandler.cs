@@ -27,6 +27,9 @@ namespace Application.Features.Suppliers.Commands.CreateSuppliers
 
         public async Task<Result<int>> Handle(CreateSupplierCommand request, CancellationToken cancellationToken)
         {
+            if(_user.UserId <= 0)
+                return Result<int>.Failure("المستخدم غير مصرح له.", 403);
+
             DateTime now = _dateTime.Now;
 
             if (!await _currencyRepo.AnyAsync(c => c.CurrencyId == request.DefaultCurrencyId && c.IsActive))

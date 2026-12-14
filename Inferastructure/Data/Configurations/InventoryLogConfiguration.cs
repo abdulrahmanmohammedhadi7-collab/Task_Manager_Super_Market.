@@ -13,12 +13,9 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasKey(e => e.LogId).HasName("PK__Inventor__5E5499A88F88E547");
 
-                builder.ToTable(tb =>
-                {
-                    tb.HasTrigger("TRG_PreventUpdateDeleteInventoryLog");
-                });
+            builder.ToTable("InventoryLogs", tb =>tb.HasTrigger("TRG_PreventUpdateDeleteInventoryLog"));
 
-                builder.HasIndex(e => e.UnitId, "IX_InventoryLogs_UnitID");
+            builder.HasIndex(e => e.UnitId, "IX_InventoryLogs_UnitID");
 
                 builder.HasIndex(e => new { e.UnitId, e.LogDate }, "IX_InventoryLogs_UnitID_Date").IsDescending(false, true);
 

@@ -40,7 +40,7 @@ namespace Application.Features.Promotions.Commands.UpdatePromotion
                 .WithMessage("الأولوية لا يمكن أن تكون سالبة.");
 
             RuleFor(x => x.EndDate)
-                .GreaterThan(x => x.StartDate)
+                .GreaterThanOrEqualTo(x => x.StartDate)
                 .WithMessage("تاريخ نهاية العرض يجب أن يكون بعد تاريخ البداية.");
         }
     }

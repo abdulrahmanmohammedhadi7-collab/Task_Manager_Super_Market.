@@ -1,7 +1,8 @@
 ﻿using FluentValidation;
+using FluentValidation.Results;
 using MediatR;
 
-namespace Application.Behaviors 
+namespace Application.Behaviors
 {
     public class ValidationBehavior<TRequest, TResponse>
         : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
@@ -21,19 +22,21 @@ namespace Application.Behaviors
             if (_validators.Any())
             {
                 var context = new ValidationContext<TRequest>(request);
+                var errors = new List<ValidationFailure>();
 
-                // 🟢 استخدام ValidateAsync بدلاً من Validate العادية لأداء أفضل بكثير
-                var validationResults = await Task.WhenAll(
-                    _validators.Select(v => v.ValidateAsync(context, cancellationToken)));
-
-                var errors = validationResults
-                    .SelectMany(r => r.Errors)
-                    .Where(f => f != null)
-                    .ToList();
-
-                if (errors.Any())
+                // ✅ تنفيذ متسلسل وآمن مع EF Core DbContext (يمنع خطأ التوازي عند وجود أكثر من Validator يستخدم قاعدة البيانات)
+                foreach (var validator in _validators)
                 {
-                    // 🟢 هنا نرمي خطأ FluentValidation الأصلي، وصائد الأخطاء سيلتقطه كـ 400 Bad Request
+                    var validationResult = await validator.ValidateAsync(context, cancellationToken);
+                    if (validationResult.Errors.Count > 0)
+                    {
+                        errors.AddRange(validationResult.Errors.Where(f => f != null));
+                    }
+                }
+
+                if (errors.Count > 0)
+                {
+                    // نرمي خطأ FluentValidation الأصلي ليلتقطه Global Exception Middleware كـ 400 Bad Request
                     throw new ValidationException(errors);
                 }
             }

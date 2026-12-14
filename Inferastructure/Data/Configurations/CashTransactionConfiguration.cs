@@ -30,8 +30,7 @@ namespace Inferastructure.Data.Configurations
                 .HasColumnType("uniqueidentifier")
                 .IsRequired(false);
             builder.Property(e => e.AmountYer)
-                .HasComputedColumnSql("([OriginalAmount]*[ExchangeRateUsed])", true)
-                .HasColumnType("decimal(37, 6)")
+                .HasColumnType("decimal(18, 2)")
                 .HasColumnName("AmountYER");
             builder.Property(e => e.CreatedAt)
                 .HasPrecision(3)
@@ -89,8 +88,7 @@ namespace Inferastructure.Data.Configurations
                 .HasForeignKey(d => d.ExpenseCategoryId)
                 .HasConstraintName("FK__CashTrans__Expen__1DD065E0");
 
-            builder.HasOne(e => e.PaymentMethod).WithMany().HasForeignKey(e => e.MethodId).OnDelete(DeleteBehavior.Restrict);
-
+            builder.HasOne(e => e.PaymentMethod).WithMany(p => p.CashTransactions).HasForeignKey(e => e.MethodId).OnDelete(DeleteBehavior.Restrict);
             builder.HasOne(d => d.Order).WithMany(p => p.CashTransactions)
                 .HasForeignKey(d => d.OrderId)
                 .HasConstraintName("FK__CashTrans__Order__1EC48A19");
@@ -99,6 +97,11 @@ namespace Inferastructure.Data.Configurations
                 .HasForeignKey(d => d.PeriodId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__CashTrans__Perio__17236851");
+
+            builder.HasOne(d => d.TransferOrder)
+                    .WithMany()
+                    .HasForeignKey(d => d.TransferId)
+                    .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasOne(d => d.Supplier).WithMany(p => p.CashTransactions)
                 .HasForeignKey(d => d.SupplierId)

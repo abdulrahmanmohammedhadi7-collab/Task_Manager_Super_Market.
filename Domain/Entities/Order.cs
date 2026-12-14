@@ -11,8 +11,6 @@ public partial class Order
 
     public Guid IdempotencyKey { get; set; }
 
-    public int? OriginalOrderId { get; set; }
-
     public int? CustomerId { get; set; }
 
     public int PeriodId { get; set; }
@@ -60,8 +58,6 @@ public partial class Order
 
     public virtual OrderType OrderType { get; set; } = null!;
 
-    public virtual Order? OriginalOrder { get; set; }
-
     public virtual PaymentStatus PaymentStatus { get; set; } = null!;
 
     public virtual Period Period { get; set; } = null!;
@@ -76,8 +72,6 @@ public partial class Order
     public virtual ICollection<CashTransaction> CashTransactions { get; set; } = new List<CashTransaction>();
 
     public virtual ICollection<InventoryLog> InventoryLogs { get; set; } = new List<InventoryLog>();
-
-    public virtual ICollection<Order> InverseOriginalOrder { get; set; } = new List<Order>();
 
     public virtual ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
 

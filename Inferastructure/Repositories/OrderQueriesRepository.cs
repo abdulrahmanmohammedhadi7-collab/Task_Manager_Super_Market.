@@ -150,7 +150,7 @@ namespace Infrastructure.Persistence.Repositories
             // =========================================================
             var rawItems = await _context.OrderDetails
                 .AsNoTracking()
-                .Where(d => d.OrderId == targetOrderId && d.IsActive)
+                .Where(d => d.OrderId == targetOrderId && (d.IsActive || !header.IsActive))
                 .OrderBy(d => d.OrderDetailId)
                 .Select(d => new
                 {
@@ -342,7 +342,7 @@ namespace Infrastructure.Persistence.Repositories
             // =========================================================
             var rawItems = await _context.OrderReturnItems
                 .AsNoTracking()
-                .Where(ori => ori.ReturnId == targetReturnId && ori.IsActive)
+                 .Where(ori => ori.ReturnId == targetReturnId && (ori.IsActive || !header.IsActive))
                 .OrderBy(ori => ori.ReturnItemId)
                 .Select(ori => new
                 {

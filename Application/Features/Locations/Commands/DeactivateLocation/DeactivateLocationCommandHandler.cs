@@ -25,6 +25,9 @@ namespace Application.Features.Locations.Commands.DeactivateLocation
         public async Task<Result<bool>> Handle(DeactivateLocationCommand request, CancellationToken cancellationToken)
         {
 
+            if (_user.UserId <= 0)
+                return Result<bool>.Failure("المستخدم غير مصرح له.", 403);
+
             var location = await _locationRepo.GetTrackedAsync(l => l.LocationId == request.LocationId);
 
             if (location == null)

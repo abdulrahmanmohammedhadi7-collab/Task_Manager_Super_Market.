@@ -83,8 +83,23 @@ namespace Application.Features.TaxClasses.Commands.CreateTaxClass
             }
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
-                return Result<int>.Failure($"حدث خطأ داخلي أثناء إنشاء الفئة الضريبية: {ex.Message}", 500);
+                // محاولة إلغاء المعاملة عند حدوث أي استثناء
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // نتجنب أن يحجب خطأ Rollback الاستثناء الأصلي
+                }
+
+                // استخراج تفاصيل الخطأ
+                string details = ex.InnerException?.Message ?? ex.Message;
+
+                // إرجاع خطأ داخلي
+                return Result<int>.Failure(
+                    $"حدث خطأ داخلي أثناء إنشاء الفئة الضريبية: {details}",
+                    500);
             }
         }
     }

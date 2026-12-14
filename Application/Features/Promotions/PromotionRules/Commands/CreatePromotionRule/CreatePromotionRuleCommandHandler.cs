@@ -17,7 +17,7 @@ namespace Application.Features.Promotions.PromotionRules.Commands.CreatePromotio
 
         public CreatePromotionRuleCommandHandler(
             IGenericRepository<PromotionRule> ruleRepo,
-           IPromotionRepository promoRepo,
+            IPromotionRepository promoRepo,
             IPromotionCacheService promoCache,
             IDateTimeProvider dateTime,
             ICurrentUserService user)
@@ -31,8 +31,13 @@ namespace Application.Features.Promotions.PromotionRules.Commands.CreatePromotio
 
         public async Task<Result<int>> Handle(CreatePromotionRuleCommand request, CancellationToken cancellationToken)
         {
+            int userId = _user.UserId;
+            if (userId <= 0)
+                return Result<int>.Failure("بيانات المستخدم غير صالحة.", 401);
 
-            // 1. فحص صحة العرض الأب وجلب نوع العرض لفحص توافق القاعدة معه
+            if (request.RewardValue <= 0m)
+                return Result<int>.Failure("قيمة المكافأة/الخصم يجب أن تكون أكبر من الصفر.", 400);
+
             var promo = await _promoRepo.GetAsync(
                 predicate: p => p.PromoId == request.PromoId,
                 selector: p => new { p.IsActive, PromoTypeName = p.PromoType.TypeName });
@@ -43,7 +48,6 @@ namespace Application.Features.Promotions.PromotionRules.Commands.CreatePromotio
             if (!promo.IsActive)
                 return Result<int>.Failure("لا يمكن إضافة قاعدة لعرض معطّل.", 400);
 
-            // 2. فحص توافق القيم مع نوع العرض
             if (promo.PromoTypeName == PromoTypes.PercentDiscount && request.RewardValue > 100m)
                 return Result<int>.Failure("في عروض النسبة المئوية، لا يمكن أن تتجاوز نسبة الخصم 100%.", 400);
 
@@ -65,12 +69,13 @@ namespace Application.Features.Promotions.PromotionRules.Commands.CreatePromotio
                 RewardValue = request.RewardValue,
                 IsActive = true,
                 CreatedAt = now,
-                CreatedBy = _user.UserId,
+                CreatedBy = userId,
                 LastModified = now,
-                UserModified = _user.UserId
+                UserModified = userId
             };
 
-             await _ruleRepo.AddAsync(rule);
+            await _ruleRepo.AddAsync(rule);
+            await _ruleRepo.SaveChangesAsync();
 
             _promoCache.ClearCache();
 

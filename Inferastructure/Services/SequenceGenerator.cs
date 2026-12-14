@@ -1,4 +1,5 @@
-﻿using Application.Interfaces.Services;
+﻿using System.Data;
+using Application.Interfaces.Services;
 using Inferastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -16,84 +17,48 @@ namespace Inferastructure.Services
 
         public async Task<string> GetNextReceiptNumberAsync(CancellationToken cancellationToken)
         {
-            // 🌟 استدعاء الـ SEQUENCE من الـ SQL Server مباشرة 🌟
-            // هذه الطريقة سريعة جداً و (Thread-Safe) 100%
-
-            // נستخدم Dapper أو EF Core Dapper-like query. 
-            // בـ EF Core 7 و 8 يمكننا استخدام SqlQueryRaw لجلب القيم المفردة بسهولة.
-
-            var seqResult = await _context.Database.SqlQueryRaw<long>(
-                "SELECT NEXT VALUE FOR Seq_SalesReceipt"
-            ).FirstOrDefaultAsync(cancellationToken);
-
-            // تنسيق الرقم ליصبح שكلاً جميلاً: INV-0000001
-            // 'D7' تعني أن الرقم سيتكون מן 7 خانات، ويملأ الفراغات بأصفار.
-            string formattedReceiptNumber = $"INV-{seqResult:D7}";
-
-            return formattedReceiptNumber;
+            long nextVal = await GetNextValueAsync("dbo.Seq_SalesReceipt", cancellationToken);
+            return $"INV-{nextVal:D7}";
         }
 
         public async Task<string> GetNextReturnReceiptNumberAsync(CancellationToken cancellationToken = default)
         {
-            var seqResult = await _context.Database.SqlQueryRaw<long>(
-                "SELECT NEXT VALUE FOR Seq_SalesReturnReceipt"
-            ).FirstOrDefaultAsync(cancellationToken);
-
-            return $"RET-{seqResult:D7}";
+            long nextVal = await GetNextValueAsync("dbo.Seq_SalesReturnReceipt", cancellationToken);
+            return $"RET-{nextVal:D7}";
         }
 
         public async Task<string> GetNextTransferNumberAsync(CancellationToken cancellationToken = default)
         {
-            var connection = _context.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
-                await connection.OpenAsync(cancellationToken);
-
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT NEXT VALUE FOR dbo.Seq_TransferOrder";
-
-            if (_context.Database.CurrentTransaction != null)
-                command.Transaction = _context.Database.CurrentTransaction.GetDbTransaction();
-
-            var result = await command.ExecuteScalarAsync(cancellationToken);
-            long nextVal = Convert.ToInt64(result);
-
+            long nextVal = await GetNextValueAsync("dbo.Seq_TransferOrder", cancellationToken);
             return $"TRF-{nextVal:D7}";
         }
 
         public async Task<string> GetNextPurchaseInvoiceNumberAsync(CancellationToken cancellationToken = default)
         {
-            var connection = _context.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
-                await connection.OpenAsync(cancellationToken);
-
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT NEXT VALUE FOR dbo.Seq_PurchaseInvoice";
-
-            if (_context.Database.CurrentTransaction != null)
-                command.Transaction = _context.Database.CurrentTransaction.GetDbTransaction();
-
-            var result = await command.ExecuteScalarAsync(cancellationToken);
-            long nextVal = Convert.ToInt64(result);
-
+            long nextVal = await GetNextValueAsync("dbo.Seq_PurchaseInvoice", cancellationToken);
             return $"PUR-{nextVal:D7}";
         }
 
         public async Task<string> GetNextPurchaseReturnNumberAsync(CancellationToken cancellationToken = default)
         {
+            long nextVal = await GetNextValueAsync("dbo.Seq_PurchaseReturn", cancellationToken);
+            return $"PRET-{nextVal:D7}";
+        }
+
+        private async Task<long> GetNextValueAsync(string sequenceName, CancellationToken cancellationToken)
+        {
             var connection = _context.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
+            if (connection.State != ConnectionState.Open)
                 await connection.OpenAsync(cancellationToken);
 
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT NEXT VALUE FOR dbo.Seq_PurchaseReturn";
+            await using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT NEXT VALUE FOR {sequenceName}";
 
             if (_context.Database.CurrentTransaction != null)
                 command.Transaction = _context.Database.CurrentTransaction.GetDbTransaction();
 
             var result = await command.ExecuteScalarAsync(cancellationToken);
-            long nextVal = Convert.ToInt64(result);
-
-            return $"PRET-{nextVal:D7}";
+            return Convert.ToInt64(result);
         }
     }
 }

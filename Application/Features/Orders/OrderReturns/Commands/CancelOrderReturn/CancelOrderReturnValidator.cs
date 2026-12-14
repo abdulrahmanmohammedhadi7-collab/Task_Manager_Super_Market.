@@ -15,9 +15,8 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
             CascadeMode = CascadeMode.StopOnFirstFailure;
 
             RuleFor(x => x.ReturnId)
-                .GreaterThan(0).WithMessage("رقم مرتجع المبيعات غير صالح.")
-                .MustAsync(async (id, ct) => await _returnRepo.AnyAsync(r => r.ReturnId == id))
-                .WithMessage("إيصال مرتجع المبيعات المطلوب غير موجود.");
+                .GreaterThan(0).WithMessage("رقم مرتجع المبيعات غير صالح.");
+               
 
             RuleFor(x => x.Reason)
                 .MaximumLength(500).WithMessage("سبب الإلغاء يجب ألا يتجاوز 500 حرف.")

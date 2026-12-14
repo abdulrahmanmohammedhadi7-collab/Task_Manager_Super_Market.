@@ -30,6 +30,9 @@ namespace Application.Features.Registers.Commands.ReactivateRegister
         public async Task<Result<bool>> Handle(ReactivateRegisterCommand request, CancellationToken cancellationToken)
         {
 
+            if (_user.UserId <= 0)
+                return Result<bool>.Failure("المستخدم غير مصرح له.", 403);
+
             var register = await _registerRepo.GetTrackedAsync(r => r.RegisterId == request.RegisterId);
 
             if (register == null)

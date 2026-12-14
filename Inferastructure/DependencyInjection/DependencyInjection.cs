@@ -80,26 +80,35 @@ namespace Inferastructure.DependencyInjection
             services.AddScoped<IJwtProvider, JwtProvider>();
             services.AddScoped<IRolePermissionRepository, RolePermissionRepository>();
             services.AddScoped<IProductRepository, ProductRepository>();
-            services.AddScoped<ITaxClassRepository, TaxClassRepository>();
             services.AddScoped<ISupplierRepository, SupplierRepository>();
             services.AddScoped<ICustomerRepository, CustomerRepository>();
             services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
             services.AddScoped<IOpeningBalanceRepository, OpeningBalanceRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWorkRepository>();
-            services.AddScoped<IPromotionService, PromotionService>();
             services.AddScoped<IOrderQueries, OrderQueries>();
             services.AddScoped<ISequenceGenerator, SequenceGenerator>();
-            services.AddScoped<IPromotionCacheService, PromotionCacheService>();
             services.AddScoped<IFinancialAccountRepository, FinancialAccountRepository>();
             services.AddScoped<IPeriodRepository, PeriodRepository>();
             services.AddScoped<ITransferOrderRepository, TransferOrderRepository>();
             services.AddScoped<IPromotionRepository, PromotionRepository>();
             services.AddScoped<IPurchaseInvoiceRepository, PurchaseInvoiceRepository>();
-            services.AddScoped<IPurchasePricingService, PurchasePricingService>();
-            services.AddScoped<IPurchasePaymentService, PurchasePaymentService>();
             services.AddScoped<IPaymentBatchRepository, PaymentBatchRepository>();
             services.AddScoped<IInventoryRepository, InventoryRepository>();
             services.AddScoped<ICashTransactionRepository, CashTransactionRepository>();
+            services.AddScoped<ILocationRepository, LocationRepository>();
+            services.AddScoped<IReportsRepository, ReportsRepository>();
+
+
+
+            services.AddScoped<IPurchasePricingService, PurchasePricingService>();
+            services.AddScoped<IPurchasePaymentService, PurchasePaymentService>();
+            services.AddScoped<IPromotionCacheService, PromotionCacheService>();
+            services.AddScoped<IPromotionService, PromotionService>();
+            services.AddScoped<IPricingAndTaxService, PricingAndTaxService>();
+            services.AddScoped<IPaymentProcessingService, PaymentProcessingService>();
+            services.AddScoped<IInventoryService, InventoryService>();
+            services.AddScoped<IPaymentMethodCacheService, PaymentMethodCacheService>();
+            services.AddScoped<IPurchaseInventoryService, PurchaseInventoryService>();
             return services;
         }
     }

@@ -63,11 +63,23 @@ namespace Inferastructure.Repositories
             {
                 await _dbContext.SaveChangesAsync();
             }
+            catch (DbUpdateConcurrencyException concurrencyEx)
+            {
+                throw new ConcurrencyConflictException(
+                    "تم تعديل نفس البيانات من قبل مستخدم آخر في نفس اللحظة، يرجى إعادة المحاولة.", concurrencyEx);
+            }
             catch (DbUpdateException dbUpdateEx) when (dbUpdateEx.InnerException is SqlException sqlEx)
             {
-                if (sqlEx.Number == 547)
+                if (sqlEx.Number == 547 && sqlEx.Message.Contains("FOREIGN KEY", StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new ForeignKeyViolationException("لا يمكن إتمام العملية لأن أحد السجلات المرتبطة غير موجود أو غير صالح.");
+                    throw new ForeignKeyViolationException(
+                        "لا يمكن إتمام العملية لأن أحد السجلات المرتبطة غير موجود أو غير صالح.");
+                }
+
+                if (sqlEx.Number is 1205 or 1222)
+                {
+                    throw new ConcurrencyConflictException(
+                        "تداخلت العملية مع عملية متزامنة أخرى، يرجى إعادة المحاولة.", sqlEx);
                 }
 
                 throw;

@@ -14,6 +14,8 @@ namespace Inferastructure.Data.Configurations
                 builder.HasKey(e => e.MethodId).HasName("PK__PaymentM__FC681FB16E018464");
 
                 builder.HasIndex(e => e.MethodName, "UQ_MethodName").IsUnique();
+                builder.ToTable("PaymentMethods", tb => tb.HasTrigger("TRG_ProtectSystemPaymentMethods"));
+
 
                 builder.Property(e => e.MethodId).HasColumnName("MethodID");
                 builder.Property(e => e.CreatedAt)

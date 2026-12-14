@@ -29,6 +29,9 @@ namespace Application.Features.Promotions.Commands.DeactivatePromotion
 
         public async Task<Result<bool>> Handle(DeactivatePromotionCommand request, CancellationToken cancellationToken)
         {
+            int userId = _user.UserId;
+            if (userId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
             var promotion = await _promoRepo.GetTrackedAsync(p => p.PromoId == request.PromoId);
 

@@ -14,6 +14,8 @@ namespace Inferastructure.Data.Configurations
                 builder.HasKey(e => e.AccountId).HasName("PK__Financia__349DA5860503797A");
 
                 builder.HasIndex(e => e.AccountName, "UQ__Financia__406E0D2E006CAB6F").IsUnique();
+                builder.ToTable("FinancialAccounts", tb =>tb.HasTrigger("TRG_ProtectSystemFinancialAccounts"));
+
 
                 builder.Property(e => e.AccountId).HasColumnName("AccountID");
                 builder.Property(e => e.AccountName).HasMaxLength(100);

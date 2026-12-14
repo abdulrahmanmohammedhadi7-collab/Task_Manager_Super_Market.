@@ -1,13 +1,10 @@
-﻿
-
-using Application.Interfaces.Persistence;
+﻿using Application.Interfaces.Persistence;
 using Domain.Constants;
 using Domain.Entities;
 using FluentValidation;
 
 namespace Application.Features.Suppliers.Commands.CreateSupplierPayment
 {
-
     public class CreateSupplierPaymentValidator : AbstractValidator<CreateSupplierPaymentCommand>
     {
         private readonly IGenericRepository<CashTransaction> _cashRepo;
@@ -26,6 +23,11 @@ namespace Application.Features.Suppliers.Commands.CreateSupplierPayment
 
             RuleFor(x => x.CurrencyId)
                 .GreaterThan(0).WithMessage("يجب تحديد عملة السداد.");
+
+            // ✅ منع تمرير PeriodId = 0 أو سالب عند إرساله
+            RuleFor(x => x.PeriodId)
+                .GreaterThan(0).WithMessage("رقم الوردية غير صالح.")
+                .When(x => x.PeriodId.HasValue);
 
             RuleFor(x => x.ExchangeRate)
                 .GreaterThan(0m).WithMessage("سعر الصرف يجب أن يكون أكبر من الصفر.")
@@ -51,7 +53,8 @@ namespace Application.Features.Suppliers.Commands.CreateSupplierPayment
                 {
                     var withRef = payments
                         .Where(p => !string.IsNullOrWhiteSpace(p.ReferenceNumber))
-                        .Select(p => (p.MethodId, p.AccountId, Ref: p.ReferenceNumber!.Trim()))
+                        // ✅ مطابقة غير حساسة لحالة الأحرف (tr-1 == TR-1)
+                        .Select(p => (p.MethodId, p.AccountId, Ref: p.ReferenceNumber!.Trim().ToUpperInvariant()))
                         .ToList();
                     return withRef.Distinct().Count() == withRef.Count;
                 })

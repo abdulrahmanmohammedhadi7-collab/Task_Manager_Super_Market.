@@ -23,8 +23,9 @@ namespace Application.Features.Users.Commands.CreateUser
                 .Must(u => !u.Contains("  ")).WithMessage("اسم المستخدم لا يمكن أن يحتوي على مسافتين متتاليتين.");
 
             RuleFor(x => x.Username)
-                .MustAsync(async (name, ct) => !await _userRepository.AnyAsync(u => u.Username == name))
-                .WithMessage("اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم مستخدم آخر.");
+                .MustAsync(async (name, ct) => !await _userRepository.AnyAsync(u => u.Username == name.Trim()))
+                .WithMessage("اسم المستخدم مستخدم بالفعل، يرجى اختيار اسم مستخدم آخر.")
+                .When(x => !string.IsNullOrWhiteSpace(x.Username));
 
             RuleFor(v => v.Password)
               .NotEmpty().WithMessage("كلمة المرور مطلوبة.")

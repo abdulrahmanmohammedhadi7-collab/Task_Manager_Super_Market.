@@ -71,7 +71,7 @@ public class CategoriesController : BaseApiController
         return HandleResult(result);
     }
 
-    [Authorize(Policy = "GET_LEAF_CATEGORIES")]
+    [Authorize(Policy = "VIEW_LEAF_CATEGORIES")]
     [HttpGet("leaf-nodes")]
     public async Task<IActionResult> GetLeafCategories()
     {
@@ -79,14 +79,14 @@ public class CategoriesController : BaseApiController
           return HandleResult(result);
     }
 
-    [Authorize(Policy = "GET_CATEGORY_TREE")]
+    [Authorize(Policy = "VIEW_CATEGORY_TREE")]
     [HttpGet]
     public async Task<IActionResult> GetCategoryTree()
     {
         var result = await _mediator.Send(new GetCategoryTreeQuery());
         return HandleResult(result);
     }
-    [Authorize(Policy = "GET_ACTIVE_ROOTS")]
+    [Authorize(Policy = "VIEW_ACTIVE_ROOTS")]
     [HttpGet("active/roots")]
     public async Task<IActionResult> GetActiveRoots()
     {
@@ -94,7 +94,7 @@ public class CategoriesController : BaseApiController
         return HandleResult(result);
     }
 
-    [Authorize(Policy = "GET_ACTIVE_SUBS")]
+    [Authorize(Policy = "VIEW_ACTIVE_SUBS")]
     [HttpGet("{parentId:int}/active/subs")]
     public async Task<IActionResult> GetActiveSubs(int parentId)
     {
@@ -102,7 +102,7 @@ public class CategoriesController : BaseApiController
         return HandleResult(result);
     }
 
-    [Authorize(Policy = "GET_DEACTIVATED_CATEGORIES")]
+    [Authorize(Policy = "VIEW_DEACTIVATED_CATEGORIES")]
     [HttpGet("deactivated")]
     public async Task<IActionResult> GetDeactivatedCategories()
     {
@@ -111,7 +111,7 @@ public class CategoriesController : BaseApiController
     }
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = "GET_CATEGORY_BY_ID")]
+    [Authorize(Policy = "VIEW_CATEGORY_BY_ID")]
     public async Task<IActionResult> GetCategoryById(int id)
     {
         var query = new GetCategoryByIdQuery(id);

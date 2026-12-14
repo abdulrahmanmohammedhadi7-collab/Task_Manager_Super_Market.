@@ -1,4 +1,5 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
 using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
@@ -64,18 +65,20 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
             if (!orderReturn.IsActive)
                 return Result<bool>.Failure("إيصال مرتجع المبيعات ملغى مسبقاً.", 409);
 
-            // 1. فحص حالة الوردية (لا يُلغى مرتجع بعد إغلاق ورديته وجرد الصندوق)
+            // 1. فحص حالة الوردية (لا يُلغى مرتجع بعد إغلاق ورديته أو تعطيلها)
             var periodInfo = await _periodRepo.GetAsync(
                 predicate: p => p.PeriodId == orderReturn.PeriodId,
                 selector: p => new
                 {
                     p.IsClosed,
+                    p.IsActive,
                     LocationId = p.Register.LocationId,
                     IsLocationActive = p.Register.Location.IsActive
                 });
 
-            if (periodInfo == null)
-                return Result<bool>.Failure("تعذّر العثور على الوردية المرتبطة بالمرتجع.", 400);
+            // ✅ إصلاح: فحص IsActive على الوردية أيضاً
+            if (periodInfo == null || !periodInfo.IsActive)
+                return Result<bool>.Failure("تعذّر العثور على الوردية المرتبطة بالمرتجع أو أنها معطّلة.", 400);
 
             if (periodInfo.IsClosed)
                 return Result<bool>.Failure("لا يمكن إلغاء مرتجع مبيعات بعد إغلاق ورديته وجرد الصندوق.", 409);
@@ -89,7 +92,6 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
             if (returnItems.Count == 0)
                 return Result<bool>.Failure("إيصال المرتجع لا يحتوي على أصناف فعالة لعكسها.", 400);
 
-            // جلب بيانات سطور الفاتورة الأصلية (UnitId, ProductId, PiecesPerUnitSnapshot)
             var detailIds = returnItems.Select(i => i.OrderDetailId).Distinct().ToList();
             var detailsInfo = await _orderDetailRepo.GetAllAsync(
                 selector: d => new
@@ -103,6 +105,11 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
                 predicate: d => detailIds.Contains(d.OrderDetailId));
 
             var detailsDict = detailsInfo.ToDictionary(d => d.OrderDetailId);
+
+            // ✅ إصلاح: التحقق من توفر جميع سطور الفاتورة الأصلية قبل الحساب وفتح الترانزاكشن
+            var missingDetailIds = detailIds.Where(id => !detailsDict.ContainsKey(id)).ToList();
+            if (missingDetailIds.Count > 0)
+                return Result<bool>.Failure($"تعذّر العثور على بيانات سطور الفاتورة الأصلية: {string.Join(", ", missingDetailIds)}", 400);
 
             // حساب الكمية السليمة فقط التي أُعيدت للمعرض سابقاً (التالف لم يدخل المخزن أصلاً!)
             var goodBaseQtyToDeductPerProduct = returnItems
@@ -120,6 +127,24 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
             {
                 DateTime now = _dateTime.Now;
                 var productIdsToDeduct = goodBaseQtyToDeductPerProduct.Keys.ToList();
+
+                var lockKeys = productIdsToDeduct
+                     .Select(LockKeys.InventoryProduct)
+                     .Append(LockKeys.OrderDocument(orderReturn.OrderId))
+                     .Append(LockKeys.Period(orderReturn.PeriodId));
+                await _unitOfWork.AcquireLocksAsync(lockKeys, cancellationToken);
+
+                if (await _periodRepo.AnyAsync(p => p.PeriodId == orderReturn.PeriodId && p.IsClosed))
+                {
+                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    return Result<bool>.Failure("لا يمكن إلغاء مرتجع مبيعات بعد إغلاق ورديته وجرد الصندوق.", 409);
+                }
+                // 🛡️ إعادة فحص عدم إلغاء المرتجع مسبقاً من SQL بعد القفل
+                if (await _returnRepo.AnyAsync(r => r.ReturnId == orderReturn.ReturnId && !r.IsActive))
+                {
+                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    return Result<bool>.Failure("إيصال مرتجع المبيعات ملغى مسبقاً.", 409);
+                }
 
                 var balancesDict = new Dictionary<int, InventoryBalance>();
                 if (productIdsToDeduct.Count > 0)
@@ -194,7 +219,7 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
                     ct.UserModified = userId;
                 }
 
-                // 5. تعطيل رأس المرتجع وتوثيق السبب
+                // 5. تعطيل رأس المرتجع وتوثيق السبب بأمان ضد تجاوز الطول الأقصى
                 orderReturn.IsActive = false;
                 orderReturn.DeactivatedByUserId = userId;
                 orderReturn.DeactivatedDate = now;
@@ -204,7 +229,12 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
                 if (!string.IsNullOrWhiteSpace(request.Reason))
                 {
                     string cancelNote = $"[إلغاء المرتجع]: {request.Reason.Trim()}";
-                    orderReturn.Notes = string.IsNullOrWhiteSpace(orderReturn.Notes) ? cancelNote : $"{orderReturn.Notes} | {cancelNote}";
+                    string combinedNotes = string.IsNullOrWhiteSpace(orderReturn.Notes)
+                        ? cancelNote
+                        : $"{orderReturn.Notes} | {cancelNote}";
+
+                    // ✅ إصلاح: حماية ضد SQL Truncation
+                    orderReturn.Notes = combinedNotes.Length > 1000 ? combinedNotes[..1000] : combinedNotes;
                 }
 
                 // 6. إعادة تقييم حالة دفع الفاتورة الأصلية (PaymentStatusId) بمطابقة View_CustomerOutstandingInvoices
@@ -263,9 +293,25 @@ namespace Application.Features.Orders.OrderReturns.Commands.CancelOrderReturn
 
                 return Result<bool>.Success(true, 200, $"تم إلغاء مرتجع المبيعات ({orderReturn.ReturnNumber}) وعكس أرصدته بنجاح.");
             }
+
+            catch (ConcurrencyConflictException ex)
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                return Result<bool>.Failure(ex.Message, 409);
+            }
+
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                // ✅ إصلاح: حماية Rollback من إخفاء الخطأ الأصلي
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل خطأ التراجع لإظهار الخطأ الأصلي
+                }
+
                 return Result<bool>.Failure($"حدث خطأ داخلي أثناء إلغاء مرتجع المبيعات: {ex.Message}", 500);
             }
         }

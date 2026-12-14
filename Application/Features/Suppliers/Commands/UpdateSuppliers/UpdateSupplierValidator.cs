@@ -24,12 +24,18 @@ namespace Application.Features.Suppliers.Commands.UpdateSuppliers
 
             RuleFor(x => x)
                 .MustAsync(async (cmd, ct) => !await _repository.AnyAsync(s => s.Name == cmd.Name.Trim() && s.SupplierId != cmd.SupplierId))
+                .When(cmd => !string.IsNullOrWhiteSpace(cmd.Name))
                 .WithName("Name")
                 .WithMessage("اسم المورد مسجل مسبقاً.");
 
             RuleFor(x => x.DefaultCurrencyId)
                 .GreaterThan(0).WithMessage("رقم العمله يجب ان يكون رقم صحيحا اكبر من الصفر");
 
+            RuleFor(x => x.SupplierId).GreaterThan(0) 
+                .WithMessage("رقم المورد يجب ان يكون رقم صحيحا اكبر من الصفر");
+
+            RuleFor(x => x.Notes).MaximumLength(1000)
+                .WithMessage("الملاحظات يجب ألا تتجاوز 1000 حرفاً.");
 
 
             RuleFor(x => x.Phone)

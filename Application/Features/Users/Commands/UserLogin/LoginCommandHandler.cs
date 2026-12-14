@@ -90,6 +90,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, Result<LoginRes
         {
             Token = token,
             ExpiresInMinutes = 720, // يطابق Jwt:ExpireHours
+            UserId = user.UserId,
             Username = user.Username,
             Roles = roles.ToArray(),
             Permissions = distinctPermissions

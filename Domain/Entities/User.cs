@@ -35,13 +35,7 @@ public partial class User
 
     public virtual ICollection<AccountType> AccountTypeUserModifiedNavigations { get; set; } = new List<AccountType>();
 
-    public virtual ICollection<CashTransaction> CashTransactionCreatedByNavigations { get; set; } = new List<CashTransaction>();
-
     public virtual ICollection<CashTransaction> CashTransactionDeactivatedByUsers { get; set; } = new List<CashTransaction>();
-
-    public virtual ICollection<CashTransaction> CashTransactionUserModifiedNavigations { get; set; } = new List<CashTransaction>();
-
-    public virtual ICollection<CashTransaction> CashTransactionUsers { get; set; } = new List<CashTransaction>();
 
     public virtual ICollection<Category> CategoryCreatedByNavigations { get; set; } = new List<Category>();
 
@@ -70,8 +64,6 @@ public partial class User
 
     public virtual ICollection<ExchangeRate> ExchangeRateUserModifiedNavigations { get; set; } = new List<ExchangeRate>();
 
-    public virtual ICollection<ExchangeRate> ExchangeRateUsers { get; set; } = new List<ExchangeRate>();
-
     public virtual ICollection<ExpenseCategory> ExpenseCategoryCreatedByNavigations { get; set; } = new List<ExpenseCategory>();
 
     public virtual ICollection<ExpenseCategory> ExpenseCategoryDeactivatedByUsers { get; set; } = new List<ExpenseCategory>();
@@ -93,8 +85,6 @@ public partial class User
     public virtual ICollection<InventoryLog> InventoryLogDeactivatedByUsers { get; set; } = new List<InventoryLog>();
 
     public virtual ICollection<InventoryLog> InventoryLogUserModifiedNavigations { get; set; } = new List<InventoryLog>();
-
-    public virtual ICollection<InventoryLog> InventoryLogUsers { get; set; } = new List<InventoryLog>();
 
     public virtual ICollection<InventoryReason> InventoryReasonCreatedByNavigations { get; set; } = new List<InventoryReason>();
 
@@ -118,25 +108,19 @@ public partial class User
 
     public virtual ICollection<Order> OrderDeactivatedByUsers { get; set; } = new List<Order>();
 
+    public virtual ICollection<OrderReturn> OrderReturnDeactivatedByUsers { get; set; } = new List<OrderReturn>();
+
     public virtual ICollection<OrderDetail> OrderDetailCreatedByNavigations { get; set; } = new List<OrderDetail>();
 
     public virtual ICollection<OrderDetail> OrderDetailDeactivatedByUsers { get; set; } = new List<OrderDetail>();
 
     public virtual ICollection<OrderDetail> OrderDetailUserModifiedNavigations { get; set; } = new List<OrderDetail>();
 
-    public virtual ICollection<OrderReturn> OrderReturnCreatedByNavigations { get; set; } = new List<OrderReturn>();
-
-    public virtual ICollection<OrderReturn> OrderReturnDeactivatedByUsers { get; set; } = new List<OrderReturn>();
-
     public virtual ICollection<OrderReturnItem> OrderReturnItemCreatedByNavigations { get; set; } = new List<OrderReturnItem>();
 
     public virtual ICollection<OrderReturnItem> OrderReturnItemDeactivatedByUsers { get; set; } = new List<OrderReturnItem>();
 
     public virtual ICollection<OrderReturnItem> OrderReturnItemUserModifiedNavigations { get; set; } = new List<OrderReturnItem>();
-
-    public virtual ICollection<OrderReturn> OrderReturnReturnedByUsers { get; set; } = new List<OrderReturn>();
-
-    public virtual ICollection<OrderReturn> OrderReturnUserModifiedNavigations { get; set; } = new List<OrderReturn>();
 
     public virtual ICollection<OrderStatus> OrderStatusCreatedByNavigations { get; set; } = new List<OrderStatus>();
 
@@ -151,8 +135,6 @@ public partial class User
     public virtual ICollection<OrderType> OrderTypeUserModifiedNavigations { get; set; } = new List<OrderType>();
 
     public virtual ICollection<Order> OrderUserModifiedNavigations { get; set; } = new List<Order>();
-
-    public virtual ICollection<Order> OrderUsers { get; set; } = new List<Order>();
 
     public virtual ICollection<PaymentMethod> PaymentMethodCreatedByNavigations { get; set; } = new List<PaymentMethod>();
 
@@ -197,8 +179,6 @@ public partial class User
     public virtual ICollection<ProductPriceHistory> ProductPriceHistoryDeactivatedByUsers { get; set; } = new List<ProductPriceHistory>();
 
     public virtual ICollection<ProductPriceHistory> ProductPriceHistoryUserModifiedNavigations { get; set; } = new List<ProductPriceHistory>();
-
-    public virtual ICollection<ProductPriceHistory> ProductPriceHistoryUsers { get; set; } = new List<ProductPriceHistory>();
 
     public virtual ICollection<ProductUnit> ProductUnitCreatedByNavigations { get; set; } = new List<ProductUnit>();
 
@@ -250,8 +230,6 @@ public partial class User
 
     public virtual ICollection<PurchaseInvoice> PurchaseInvoiceUserModifiedNavigations { get; set; } = new List<PurchaseInvoice>();
 
-    public virtual ICollection<PurchaseInvoice> PurchaseInvoiceUsers { get; set; } = new List<PurchaseInvoice>();
-
     public virtual ICollection<PurchaseReturn> PurchaseReturnCreatedByNavigations { get; set; } = new List<PurchaseReturn>();
 
     public virtual ICollection<PurchaseReturn> PurchaseReturnDeactivatedByUsers { get; set; } = new List<PurchaseReturn>();
@@ -263,8 +241,6 @@ public partial class User
     public virtual ICollection<PurchaseReturnItem> PurchaseReturnItemUserModifiedNavigations { get; set; } = new List<PurchaseReturnItem>();
 
     public virtual ICollection<PurchaseReturn> PurchaseReturnUserModifiedNavigations { get; set; } = new List<PurchaseReturn>();
-
-    public virtual ICollection<PurchaseReturn> PurchaseReturnUsers { get; set; } = new List<PurchaseReturn>();
 
     public virtual ICollection<Register> RegisterCreatedByNavigations { get; set; } = new List<Register>();
 
@@ -319,8 +295,6 @@ public partial class User
     public virtual ICollection<TransferOrder> TransferOrderDeactivatedByUsers { get; set; } = new List<TransferOrder>();
 
     public virtual ICollection<TransferOrder> TransferOrderUserModifiedNavigations { get; set; } = new List<TransferOrder>();
-
-    public virtual ICollection<TransferOrder> TransferOrderUsers { get; set; } = new List<TransferOrder>();
 
     public virtual User UserModifiedNavigation { get; set; } = null!;
 

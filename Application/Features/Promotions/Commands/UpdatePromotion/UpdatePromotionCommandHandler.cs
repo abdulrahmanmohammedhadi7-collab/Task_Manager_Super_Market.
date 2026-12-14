@@ -27,6 +27,9 @@ namespace Application.Features.Promotions.Commands.UpdatePromotion
 
         public async Task<Result<bool>> Handle(UpdatePromotionCommand request, CancellationToken cancellationToken)
         {
+            int userId = _user.UserId;
+            if (userId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
             var promotion = await _promoRepo.GetTrackedAsync(p => p.PromoId == request.PromoId);
 
@@ -41,10 +44,9 @@ namespace Application.Features.Promotions.Commands.UpdatePromotion
             promotion.EndDate = request.EndDate;
             promotion.Priority = request.Priority;
             promotion.LastModified = _dateTime.Now;
-            promotion.UserModified = _user.UserId;
+            promotion.UserModified = userId;
 
-             await _promoRepo.SaveChangesAsync();
-            
+            await _promoRepo.SaveChangesAsync();
 
             _promoCache.ClearCache();
 

@@ -31,6 +31,9 @@ namespace Application.Features.Registers.Commands.UpdateRegister
         public async Task<Result<bool>> Handle(UpdateRegisterCommand request, CancellationToken cancellationToken)
         {
 
+            if (_user.UserId <= 0)
+                return Result<bool>.Failure("المستخدم غير مصرح له.", 403);
+
             var locationStatus = await _locationRepo.GetAsync(
                 predicate: l => l.LocationId == request.LocationId, 
                 selector: l => new { l.IsActive, l.LocationType });

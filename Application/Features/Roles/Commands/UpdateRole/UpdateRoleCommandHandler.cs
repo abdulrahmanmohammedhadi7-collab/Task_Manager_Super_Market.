@@ -4,10 +4,8 @@ using Application.Interfaces.Services;
 using Domain.Entities;
 using MediatR;
 
-
 namespace Application.Features.Roles.Commands.UpdateRole
 {
-
     public class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand, Result<bool>>
     {
         private readonly IGenericRepository<Role> _roleRepo;
@@ -36,7 +34,6 @@ namespace Application.Features.Roles.Commands.UpdateRole
         public async Task<Result<bool>> Handle(UpdateRoleCommand request, CancellationToken cancellationToken)
         {
             int adminId = _currentUser.UserId;
-
             if (adminId <= 0)
                 return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
@@ -47,9 +44,11 @@ namespace Application.Features.Roles.Commands.UpdateRole
             if (!role.IsActive)
                 return Result<bool>.Failure("لا يمكن تعديل دور معطّل. يرجى تفعيله أولاً.", 400);
 
+            // ✅ إصلاح أمني: حماية الدور الأساسي (IsSystem) بالكامل (اسمه وصلاحياته) من التعديل
+            if (role.IsSystem)
+                return Result<bool>.Failure("لا يمكن تعديل اسم أو صلاحيات دور أساسي محمي في النظام.", 400);
+
             string cleanName = request.RoleName.Trim();
-            if (role.IsSystem && role.RoleName != cleanName)
-                return Result<bool>.Failure("لا يمكن تغيير اسم دور أساسي محمي في النظام.", 400);
 
             var requestedPermIds = request.PermissionIds.Distinct().ToList();
             var activePerms = await _permissionRepo.GetAllAsync(
@@ -68,13 +67,9 @@ namespace Application.Features.Roles.Commands.UpdateRole
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
-                // ملاحظة: لو كان الدور System (مثل Admin) لا نعدل RoleName حتى لا يُثير تريجر الحماية
-                if (!role.IsSystem)
-                {
-                    role.RoleName = cleanName;
-                    role.LastModified = now;
-                    role.UserModified = adminId;
-                }
+                role.RoleName = cleanName;
+                role.LastModified = now;
+                role.UserModified = adminId;
 
                 foreach (var existing in existingRolePerms)
                 {
@@ -122,7 +117,16 @@ namespace Application.Features.Roles.Commands.UpdateRole
             }
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                // ✅ حماية التراجع من إخفاء الخطأ الأصلي
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل خطأ التراجع لإظهار الخطأ الأصلي
+                }
+
                 return Result<bool>.Failure($"حدث خطأ داخلي أثناء تحديث الدور: {ex.Message}", 500);
             }
         }

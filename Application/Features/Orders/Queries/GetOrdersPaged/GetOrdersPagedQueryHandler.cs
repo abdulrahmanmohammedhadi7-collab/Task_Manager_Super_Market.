@@ -29,10 +29,10 @@ namespace Application.Features.Orders.Queries.GetOrdersPaged
                 }
 
 
-            if (_currentUser.UserId <= 0)
-            {
+                if (_currentUser.UserId <= 0)
+                {
                 return Result<PagedResult<OrderListItemDto>>.Failure("بيانات المستخدم غير صالحة.", 401);
-            }
+                }
 
                // 2. تطبيق نظام الصلاحيات الدقيقة (PBAC) من التوكن
                   bool canViewAllOrders = _currentUser.HasPermission(PermissionCodes.ViewAllOrders);
@@ -58,6 +58,8 @@ namespace Application.Features.Orders.Queries.GetOrdersPaged
                     pageSize: request.PageSize,
                     cancellationToken: cancellationToken
                 );
+
+
 
                 return Result<PagedResult<OrderListItemDto>>.Success(
                     pagedOrders,

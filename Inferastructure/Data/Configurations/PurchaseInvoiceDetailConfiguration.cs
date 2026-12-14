@@ -40,14 +40,6 @@ namespace Inferastructure.Data.Configurations
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.Quantity).HasColumnType("decimal(18, 3)");
-                builder.Property(e => e.SubTotalBaseYer)
-                    .HasComputedColumnSql("(CONVERT([decimal](18,2),([Quantity]*[UnitPrice]-[DiscountAmount])*[ExchangeRate]+((([Quantity]*[UnitPrice]-[DiscountAmount])*[ExchangeRate])*[TaxPercentage])/(100)))", true)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("SubTotalBaseYER");
-                builder.Property(e => e.TaxAmountYer)
-                    .HasComputedColumnSql("(CONVERT([decimal](18,2),((([Quantity]*[UnitPrice]-[DiscountAmount])*[ExchangeRate])*[TaxPercentage])/(100)))", true)
-                    .HasColumnType("decimal(18, 2)")
-                    .HasColumnName("TaxAmountYER");
                 builder.Property(e => e.TaxPercentage).HasColumnType("decimal(5, 2)");
                 builder.Property(e => e.UnitId).HasColumnName("UnitID");
                 builder.Property(e => e.UnitPrice).HasColumnType("decimal(18, 4)");

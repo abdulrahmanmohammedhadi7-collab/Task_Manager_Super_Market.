@@ -17,10 +17,13 @@ namespace Application.Features.Customers.Commands.DeactivateCustomers
 
         public async Task<Result<bool>> Handle(DeactivateCustomerCommand request, CancellationToken cancellationToken)
         {
+            if(request.CustomerId <= 0)
+                return Result<bool>.Failure("معرف العميل غير صالح", 400);
+
             var customer = await _CustomerRepo.GetByIdAsync(request.CustomerId);
 
             if (customer == null)
-                return Result<bool>.Failure("لا يمكن تعطيل العميل لانه غير موجود");
+                return Result<bool>.Failure("لا يمكن تعطيل العميل لانه غير موجود", 404);
 
             if (!customer.IsActive)
                 return Result<bool>.SuccessWithNote(true, wasAlreadyInState: true, "العميل معطل مسبقا");

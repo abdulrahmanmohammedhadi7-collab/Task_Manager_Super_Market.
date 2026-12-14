@@ -32,19 +32,20 @@ namespace Application.Features.Customers.Commands.UpdateCustomers
             RuleFor(x => x)
               .MustAsync(async (cmd, ct) => !await _repo.AnyAsync(c => c.Name == cmd.Name.Trim() && c.CustomerId != cmd.CustomerId))
               .WithName("Name")
-              .WithMessage("اسم العميل مسجل مسبقاً.");
+              .WithMessage("اسم العميل مسجل مسبقاً.")
+              .When(cmd => !string.IsNullOrWhiteSpace(cmd.Name));
 
 
             RuleFor(x => x.Phone)
                .NotEmpty().WithMessage("رقم الجوال مطلوب")
                .Must(IsValidPhoneNumber)
-               .WithMessage("رقم الهاتف غير صالح. (اليمن: الجوال 9 أرقام، الأرضي 8 أرقام، والخليج يبدأ بـ +).")
-               .When(x => !string.IsNullOrWhiteSpace(x.Phone));
+               .WithMessage("رقم الهاتف غير صالح. (اليمن: الجوال 9 أرقام، الأرضي 8 أرقام، والخليج يبدأ بـ +).");
 
             RuleFor(x => x)
              .MustAsync(async (cmd, ct) => string.IsNullOrEmpty(cmd.Phone) || !await _repo.AnyAsync(c => c.Phone == cmd.Phone.Trim() && c.CustomerId != cmd.CustomerId))
              .WithName("Phone")
-             .WithMessage("رقم الهاتف مسجل لعميل آخر.");
+             .WithMessage("رقم الهاتف مسجل لعميل آخر.")
+             .When(cmd => !string.IsNullOrWhiteSpace(cmd.Phone));
 
             RuleFor(x => x.CreditLimit)
                 .GreaterThanOrEqualTo(0).WithMessage("الحد الائتماني بالريال اليمني لا يمكن أن يكون سالباً.");

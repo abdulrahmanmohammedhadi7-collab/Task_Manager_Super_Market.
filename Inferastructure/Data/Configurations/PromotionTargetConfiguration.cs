@@ -15,6 +15,8 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.TargetName, "UQ_PromotionTargets_TargetName").IsUnique();
 
+                builder.ToTable("PromotionTargets", tb =>tb.HasTrigger("TRG_ProtectSystemPromotionTargets"));
+
                 builder.Property(e => e.TargetId).HasColumnName("TargetID");
 
                 builder.Property(e => e.IsSystem).IsRequired().HasDefaultValue(false);

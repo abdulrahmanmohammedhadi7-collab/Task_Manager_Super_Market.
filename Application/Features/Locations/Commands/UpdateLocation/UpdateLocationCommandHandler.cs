@@ -33,6 +33,10 @@ namespace Application.Features.Locations.Commands.UpdateLocation
         public async Task<Result<bool>> Handle(UpdateLocationCommand request, CancellationToken cancellationToken)
         {
 
+
+            if (_user.UserId <= 0)
+                return Result<bool>.Failure("المستخدم غير مصرح له.", 401);
+
             var location = await _locationRepo.GetTrackedAsync(l => l.LocationId == request.LocationId);
 
             if (location == null)

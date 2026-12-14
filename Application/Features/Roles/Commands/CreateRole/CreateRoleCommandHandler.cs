@@ -82,9 +82,19 @@ namespace Application.Features.Roles.Commands.CreateRole
             }
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                // ✅ حماية التراجع من إخفاء الخطأ الأصلي
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل خطأ التراجع لإظهار الخطأ الأصلي
+                }
+
                 return Result<int>.Failure($"حدث خطأ داخلي أثناء إنشاء الدور: {ex.Message}", 500);
             }
         }
     }
 }
+    

@@ -1,4 +1,6 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
+using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Domain.Constants;
@@ -19,7 +21,6 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
         private readonly IUnitOfWork _unitOfWork;
         private readonly IDateTimeProvider _dateTime;
 
-
         public CancelTransferOrderCommandHandler(
             ITransferOrderRepository transferRepo,
             IGenericRepository<TransferDetail> transferDetailRepo,
@@ -28,7 +29,8 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
             IGenericRepository<InventoryBalance> inventoryBalanceRepo,
             IGenericRepository<InventoryLog> inventoryLogRepo,
             ICurrentUserService user,
-            IUnitOfWork unitOfWork,IDateTimeProvider dateTime)
+            IUnitOfWork unitOfWork,
+            IDateTimeProvider dateTime)
         {
             _transferRepo = transferRepo;
             _transferDetailRepo = transferDetailRepo;
@@ -43,22 +45,19 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
 
         public async Task<Result<bool>> Handle(CancelTransferOrderCommand request, CancellationToken cancellationToken)
         {
-            // =========================================================================
-            // 🛡️ القسم 1: التحقق من الهوية، جلب إذن التحويل، وفحص حالة الموقعين
-            // =========================================================================
+            // ✅ إصلاح 1: فحص صلاحية المستخدم
+            int userId = _user.UserId;
+            if (userId <= 0)
+                return Result<bool>.Failure("بيانات المستخدم غير صالحة.", 401);
 
-            // جلب رأس إذن التحويل بنمط Tracked لتعديله وتعطيله لاحقاً
+            // 1. جلب إذن التحويل وفحص حالته وحالة الموقعين
             var transferOrder = await _transferRepo.GetTrackedAsync(t => t.TransferId == request.TransferId);
-
-            // التأكد من وجود الإذن في قاعدة البيانات
             if (transferOrder == null)
                 return Result<bool>.Failure("إذن التحويل المخزني المطلوب غير موجود.", 404);
 
-            // منع إلغاء إذن تحويل معطّل أو ملغى مسبقاً
             if (transferOrder.IsActive != true)
                 return Result<bool>.Failure("إذن التحويل المخزني ملغى مسبقاً.", 409);
 
-            // جلب حالة الموقعين للتأكد أنهما ما زالا فعالين لإتمام عكس الحركة المخزنية بينهما
             var locations = await _locationRepo.GetAllAsync(
                 selector: l => new { l.LocationId, l.LocationName, l.IsActive },
                 predicate: l => l.LocationId == transferOrder.FromLocationId || l.LocationId == transferOrder.ToLocationId);
@@ -69,61 +68,53 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
             if (fromLoc == null || !fromLoc.IsActive || toLoc == null || !toLoc.IsActive)
                 return Result<bool>.Failure("لا يمكن إلغاء إذن التحويل لأن أحد الموقعين المرتبطين به معطّل حالياً.", 400);
 
-
-            // =========================================================================
-            // 📦 القسم 2: جلب تفاصيل التحويل الفعالة وربطها بالمنتجات لحساب الكميات
-            // =========================================================================
-
-            // جلب جميع سطور التفاصيل الفعالة التابعة لهذا الإذن بنمط Tracked لتعطيلها
+            // 2. جلب تفاصيل التحويل وربطها بالمنتجات
             var details = await _transferDetailRepo.GetListTrackedAsync(
                 td => td.TransferId == transferOrder.TransferId && td.IsActive);
 
             if (details.Count == 0)
                 return Result<bool>.Failure("إذن التحويل لا يحتوي على تفاصيل فعالة لعكسها.", 400);
 
-            // استخراج أرقام الوحدات الموجودة في التفاصيل لجلب ProductId واسم المنتج لكل وحدة
             var unitIds = details.Select(d => d.UnitId).Distinct().ToList();
-
             var unitsInfo = await _unitRepo.GetAllAsync(
-                selector: u => new
-                {
-                    u.UnitId,
-                    u.ProductId,
-                    ProductName = u.Product.Name
-                },
+                selector: u => new { u.UnitId, u.ProductId, ProductName = u.Product.Name },
                 predicate: u => unitIds.Contains(u.UnitId));
 
             var unitsDict = unitsInfo.ToDictionary(u => u.UnitId);
 
             var missingUnitIds = unitIds.Except(unitsDict.Keys).ToList();
-
             if (missingUnitIds.Count > 0)
-            {
-                return Result<bool>.Failure("تعذر العثور على بعض الوحدات المرتبطة بتفاصيل التحويل.",409);
-            }
+                return Result<bool>.Failure("تعذر العثور على بعض الوحدات المرتبطة بتفاصيل التحويل.", 409);
 
-            // تجميع إجمالي الحبات المطلوب سحبها من الموقع المستلِم وإرجاعها للمرسِل باستخدام اللقطة التاريخية PiecesPerUnitSnapshot
+            // ✅ إصلاح 2: توحيد تقريب الفحص مع حلقة العكس
             var baseQtyToReversePerProduct = details
                 .GroupBy(d => unitsDict[d.UnitId].ProductId)
                 .ToDictionary(
                     g => g.Key,
-                    g => Math.Round(g.Sum(d => d.Quantity * d.PiecesPerUnitSnapshot), 3));
+                    g => Math.Round(g.Sum(d => Math.Round(d.Quantity * d.PiecesPerUnitSnapshot, 3)), 3));
 
             var distinctProductIds = baseQtyToReversePerProduct.Keys.ToList();
 
-
-            // =========================================================================
-            // 🔒 القسم 3: فتح الترانزاكشن وفحص كفاية الرصيد في الموقع المستلِم قبل العكس
-            // =========================================================================
-
-            // بدء معاملة قاعدة البيانات لضمان عكس الأرصدة وتعطيل الإذن معاً
+            // 3. فتح الترانزاكشن وفحص كفاية الرصيد في الموقع المستلم قبل العكس
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
-                // توحيد التوقيت العالمي للعملية كلها
                 DateTime now = _dateTime.Now;
 
-                // جلب أرصدة المخزون الحالية لكلا الموقعين بنمط Tracked
+                // 🔒 قفل إذن التحويل وأصناف المخزون بترتيب هرمي موحّد (02:DOC ثم 05:INV)
+                var lockKeys = distinctProductIds
+                    .Select(LockKeys.InventoryProduct)
+                    .Append(LockKeys.TransferDocument(transferOrder.TransferId));
+                await _unitOfWork.AcquireLocksAsync(lockKeys, cancellationToken);
+
+                // 🛡️ إعادة فحص حالة الإذن مباشرة من SQL بعد القفل (منع Double Cancel)
+                if (await _transferRepo.AnyAsync(t => t.TransferId == transferOrder.TransferId && t.IsActive != true))
+                {
+                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    return Result<bool>.Failure("إذن التحويل المخزني ملغى مسبقاً.", 409);
+                }
+
+
                 var balances = await _inventoryBalanceRepo.GetListTrackedAsync(
                     b => (b.LocationId == transferOrder.FromLocationId || b.LocationId == transferOrder.ToLocationId)
                       && distinctProductIds.Contains(b.ProductId));
@@ -136,7 +127,6 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
                     .Where(b => b.LocationId == transferOrder.ToLocationId)
                     .ToDictionary(b => b.ProductId);
 
-                // فحص حاسم: هل الموقع المستلِم (ToLocation) ما زال يملك الكمية الكافية لعكسها أم باع جزءاً منها؟
                 foreach (var kvp in baseQtyToReversePerProduct)
                 {
                     int productId = kvp.Key;
@@ -145,7 +135,6 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
                     toBalancesDict.TryGetValue(productId, out var toBal);
                     decimal availableInToLocation = toBal?.Quantity ?? 0m;
 
-                    // إذا بيع جزء من البضاعة في الموقع المستلِم نرفض الإلغاء وننبه المستخدم
                     if (availableInToLocation < neededToReverseQty)
                     {
                         await _unitOfWork.RollbackTransactionAsync(cancellationToken);
@@ -155,26 +144,18 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
                     }
                 }
 
-
-                // =========================================================================
-                // 💾 القسم 4: عكس الأرصدة، توثيق InventoryLogs العكسية، وتعطيل الإذن
-                // =========================================================================
-
+                // 4. عكس الأرصدة وتوثيق InventoryLogs وتعطيل السطور ورأس الإذن
                 foreach (var detail in details)
                 {
                     var unitInfo = unitsDict[detail.UnitId];
-
-                    // حساب الحبات الدقيقة للسطر باستخدام اللقطة التاريخية المحفوظة وقت التحويل
                     decimal baseQty = Math.Round(detail.Quantity * detail.PiecesPerUnitSnapshot, 3);
 
-                    // 1) خصم الكمية من الموقع المستلِم (ToLocation) الذي كان قد استلمها سابقاً
                     var toBalance = toBalancesDict[unitInfo.ProductId];
                     toBalance.Quantity = Math.Round(toBalance.Quantity - baseQty, 3);
                     toBalance.LastModified = now;
-                    toBalance.UserModified = _user.UserId;
+                    toBalance.UserModified = userId;
 
-                    // تسجيل حركة خروج عكسية من الموقع المستلِم في InventoryLogs
-                    var reverseLogOut = new InventoryLog
+                    await _inventoryLogRepo.AddAsync(new InventoryLog
                     {
                         UnitId = detail.UnitId,
                         TransferId = transferOrder.TransferId,
@@ -185,18 +166,16 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
                         LogDate = now,
                         IsActive = true,
                         CreatedAt = now,
-                        CreatedBy = _user.UserId,
+                        CreatedBy = userId,
                         LastModified = now,
-                        UserModified = _user.UserId
-                    };
-                    await _inventoryLogRepo.AddAsync(reverseLogOut);
+                        UserModified = userId
+                    });
 
-                    // 2) إعادة الكمية إلى الموقع المرسِل (FromLocation) الذي خرجت منه سابقاً
                     if (fromBalancesDict.TryGetValue(unitInfo.ProductId, out var fromBalance))
                     {
                         fromBalance.Quantity = Math.Round(fromBalance.Quantity + baseQty, 3);
                         fromBalance.LastModified = now;
-                        fromBalance.UserModified = _user.UserId;
+                        fromBalance.UserModified = userId;
                     }
                     else
                     {
@@ -206,16 +185,15 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
                             ProductId = unitInfo.ProductId,
                             Quantity = baseQty,
                             CreatedAt = now,
-                            CreatedBy = _user.UserId,
+                            CreatedBy = userId,
                             LastModified = now,
-                            UserModified = _user.UserId
+                            UserModified = userId
                         };
                         await _inventoryBalanceRepo.AddAsync(fromBalance);
                         fromBalancesDict[unitInfo.ProductId] = fromBalance;
                     }
 
-                    // تسجيل حركة دخول عكسية للموقع المرسِل في InventoryLogs
-                    var reverseLogIn = new InventoryLog
+                    await _inventoryLogRepo.AddAsync(new InventoryLog
                     {
                         UnitId = detail.UnitId,
                         TransferId = transferOrder.TransferId,
@@ -226,46 +204,58 @@ namespace Application.Features.TransferOrders.Commands.CancelTransferOrder
                         LogDate = now,
                         IsActive = true,
                         CreatedAt = now,
-                        CreatedBy = _user.UserId,
+                        CreatedBy = userId,
                         LastModified = now,
-                        UserModified = _user.UserId
-                    };
-                    await _inventoryLogRepo.AddAsync(reverseLogIn);
+                        UserModified = userId
+                    });
 
-                    // 3) تعطيل سطر تفاصيل التحويل وفق قيد CK_TransferDetails_Deactivation
                     detail.IsActive = false;
-                    detail.DeactivatedByUserId = _user.UserId;
+                    detail.DeactivatedByUserId = userId;
                     detail.DeactivatedDate = now;
                     detail.LastModified = now;
-                    detail.UserModified = _user.UserId;
+                    detail.UserModified = userId;
                 }
 
-                // 4) تعطيل رأس إذن التحويل وفق قيد CK_TransferOrders_Deactivation وتوثيق السبب في Notes
                 transferOrder.IsActive = false;
-                transferOrder.DeactivatedByUserId = _user.UserId;
+                transferOrder.DeactivatedByUserId = userId;
                 transferOrder.DeactivatedDate = now;
                 transferOrder.LastModified = now;
-                transferOrder.UserModified = _user.UserId;
+                transferOrder.UserModified = userId;
 
                 if (!string.IsNullOrWhiteSpace(request.Reason))
                 {
                     string cancelNote = $"[إلغاء التحويل]: {request.Reason.Trim()}";
-                    transferOrder.Notes = string.IsNullOrWhiteSpace(transferOrder.Notes)
+                    string combinedNotes = string.IsNullOrWhiteSpace(transferOrder.Notes)
                         ? cancelNote
                         : $"{transferOrder.Notes} | {cancelNote}";
+
+                    // ✅ إصلاح 3: حماية ضد SQL Truncation
+                    transferOrder.Notes = combinedNotes.Length > 1000 ? combinedNotes[..1000] : combinedNotes;
                 }
 
-                // اعتماد الترانزاكشن وحفظ كافة التعديلات والحركات العكسية دفعة واحدة
                 await _unitOfWork.CommitTransactionAsync(cancellationToken);
 
-                return Result<bool>.Success(
-                    true,
-                    200,
-                    $"تم إلغاء إذن التحويل المخزني ({transferOrder.TransferNumber}) وعكس أرصدته بنجاح.");
+                return Result<bool>.Success(true,200,$"تم إلغاء إذن التحويل المخزني ({transferOrder.TransferNumber}) وعكس أرصدته بنجاح.");
             }
+
+            catch (ConcurrencyConflictException ex)
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                return Result<bool>.Failure(ex.Message, 409);
+            }
+
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                // ✅ إصلاح 4: حماية التراجع
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل خطأ التراجع لإظهار الخطأ الأصلي
+                }
+
                 return Result<bool>.Failure($"حدث خطأ داخلي أثناء إلغاء إذن التحويل المخزني: {ex.Message}", 500);
             }
         }

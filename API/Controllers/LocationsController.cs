@@ -52,17 +52,18 @@ namespace API.Controllers
         }
 
 
-
         [HttpGet]
         [Authorize(Policy = "VIEW_ALL_LOCATIONS")]
         public async Task<IActionResult> GetLocations([FromQuery] GetLocationsQuery query,CancellationToken cancellationToken)
         {
-            var result = await _mediator.Send(new GetLocationsQuery(), cancellationToken);
+            // إرسال نفس الطلب القادم من العميل إلى MediatR
+            var result = await _mediator.Send(query, cancellationToken);
+
             return HandleResult(result);
         }
 
         [HttpGet("{id:int}")]
-        [Authorize(Policy = "GET_LOCATION_BY_ID")]
+        [Authorize(Policy = "VIEW_LOCATION_BY_ID")]
         public async Task<IActionResult> GetLocationById(int id,CancellationToken cancellationToken)
         {
             var result = await _mediator.Send(new GetLocationByIdQuery(id), cancellationToken);

@@ -16,8 +16,6 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.OrderId, "IX_OrderDetails_OrderID");
 
-                builder.HasIndex(e => e.OriginalOrderDetailId, "IX_OrderDetails_OriginalOrderDetailID").HasFilter("([OriginalOrderDetailID] IS NOT NULL)");
-
                 builder.HasIndex(e => e.UnitId, "IX_OrderDetails_UnitID");
 
                 builder.Property(e => e.OrderDetailId).HasColumnName("OrderDetailID");
@@ -38,7 +36,6 @@ namespace Inferastructure.Data.Configurations
                     .HasPrecision(3)
                     .HasDefaultValueSql("(sysdatetime())");
                 builder.Property(e => e.OrderId).HasColumnName("OrderID");
-                builder.Property(e => e.OriginalOrderDetailId).HasColumnName("OriginalOrderDetailID");
                 builder.Property(e => e.PromoId).HasColumnName("PromoID");
                 builder.Property(e => e.Quantity).HasColumnType("decimal(18, 3)");
                 builder.Property(e => e.UnitCostSnapshot).HasColumnType("decimal(18,4)").HasDefaultValue(0);
@@ -49,16 +46,6 @@ namespace Inferastructure.Data.Configurations
                 builder.Property(e => e.TaxTypeSnapshot).IsRequired().HasMaxLength(20);
 
                 builder.Property(e => e.TaxValueSnapshot).HasColumnType("decimal(18,4)");
-
-            // 🌟 إخبار EF Core أن هذه الأعمدة محسوبة في SQL Server 
-            // لكي لا يرسل قيمة להا ويقرأها आلياً بعد הـ SaveChanges
-            builder.Property(e => e.TaxAmountYer)
-                .HasColumnType("decimal(18,2)")
-                .ValueGeneratedOnAddOrUpdate(); // 🌟 السحر כאن
-
-            builder.Property(e => e.SubTotalBaseYer)
-                .HasColumnType("decimal(18,2)")
-                .ValueGeneratedOnAddOrUpdate(); // 🌟
 
             // 🌟 ضبط العلاقة החדيدة مع فئة الضريبة
             builder.HasOne(d => d.TaxClass)
@@ -86,18 +73,9 @@ namespace Inferastructure.Data.Configurations
                     .OnDelete(DeleteBehavior.ClientSetNull)
                     .HasConstraintName("FK__OrderDeta__Order__442B18F2");
 
-                builder.HasOne(d => d.OriginalOrderDetail).WithMany(p => p.InverseOriginalOrderDetail)
-                    .HasForeignKey(d => d.OriginalOrderDetailId)
-                    .HasConstraintName("FK__OrderDeta__Origi__451F3D2B");
-
                 builder.HasOne(d => d.Promo).WithMany(p => p.OrderDetails)
                     .HasForeignKey(d => d.PromoId)
-                    .HasConstraintName("FK__OrderDeta__Promo__4AD81681");
-
-                builder.HasOne(e => e.OriginalOrderDetail)
-                .WithMany(o => o.InverseOriginalOrderDetail)
-                .HasForeignKey(e => e.OriginalOrderDetailId)
-                .OnDelete(DeleteBehavior.Restrict);
+                    .HasConstraintName("FK__OrderDeta__Promo__4AD81681");        
 
                builder.HasOne(d => d.Unit).WithMany(p => p.OrderDetails)
                     .HasForeignKey(d => d.UnitId)

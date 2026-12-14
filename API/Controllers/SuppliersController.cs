@@ -124,23 +124,9 @@ public class SuppliersController : BaseApiController
     // 3️⃣ عمليات واستعلام الأرصدة الافتتاحية للمورد (Nested Resources)
     // ==========================================
 
-    [HttpGet("{id:int}/opening-balances")]
-    [Authorize(Policy = "VIEW_SUPPLIER_BY_ID")]
-    public async Task<IActionResult> GetOpeningBalances(
-        int id,
-        [FromQuery] bool? isActive = true,
-        CancellationToken cancellationToken = default)
-    {
-        var result = await _mediator.Send(new GetOpeningBalancesByPartyQuery(SupplierId: id, IsActive: isActive), cancellationToken);
-        return HandleResult(result);
-    }
-
     [HttpPost("{id:int}/opening-balances")]
-    [Authorize(Policy = "ADD_OPENING_BALANCE")]
-    public async Task<IActionResult> AddOpeningBalance(
-        int id,
-        [FromBody] CreateOpeningBalanceRequest request,
-        CancellationToken cancellationToken)
+    [Authorize(Policy = "CREATE_OPENING_BALANCE")]
+    public async Task<IActionResult> CreateOpeningBalance(int id,[FromBody] CreateOpeningBalanceRequest request,CancellationToken cancellationToken)
     {
         var command = new CreateOpeningBalanceCommand(SupplierId: id, CustomerId: null, request.CurrencyId, request.Amount);
         var result = await _mediator.Send(command, cancellationToken);
@@ -169,6 +155,18 @@ public class SuppliersController : BaseApiController
     {
         var command = new DeactivateOpeningBalanceCommand(balanceId, SupplierId: id);
         var result = await _mediator.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+
+    [HttpGet("{id:int}/opening-balances")]
+    [Authorize(Policy = "VIEW_SUPPLIER_OPENING_BALANCES")]
+    public async Task<IActionResult> GetOpeningBalances(
+        int id,
+        [FromQuery] bool? isActive = true,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(new GetOpeningBalancesByPartyQuery(SupplierId: id, IsActive: isActive), cancellationToken);
         return HandleResult(result);
     }
 }

@@ -30,6 +30,8 @@ namespace Application.Features.Syttings.Commands.UpdateSettings
 
         public async Task<Result<bool>> Handle(UpdateSettingsCommand request, CancellationToken cancellationToken)
         {
+            if(_user.UserId <= 0 )
+                return Result<bool>.Failure("المستخدم غير مصرح له.", 403);
 
             var requestedKeys = request.Items
                 .Select(i => i.SettingKey.Trim().ToUpperInvariant())

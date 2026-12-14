@@ -19,6 +19,8 @@ public class CreateCustomerReceiptValidator : AbstractValidator<CreateCustomerRe
         RuleFor(x => x.CustomerId)
             .GreaterThan(0).WithMessage("رقم العميل غير صالح.");
 
+        RuleFor(x => x.Notes).MaximumLength(1000).When(x => !string.IsNullOrEmpty(x.Notes));
+
         RuleFor(x => x.Payments)
             .NotEmpty().WithMessage("يجب إدخال دفعة مالية واحدة على الأقل في السند.");
 

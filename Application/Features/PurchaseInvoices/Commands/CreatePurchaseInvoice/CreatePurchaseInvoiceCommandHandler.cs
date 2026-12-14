@@ -1,4 +1,6 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
+using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Domain.Constants;
@@ -62,9 +64,7 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
             if (userId <= 0)
                 return Result<string>.Failure("بيانات المستخدم غير صالحة.", 401);
 
-            // =========================================================
-            // 🛡️ 1. فحص عدم التكرار (Idempotency Check)
-            // =========================================================
+            // 1. فحص عدم التكرار (Idempotency Check)
             var existingInvoiceNumber = await _invoiceRepo.GetAsync(
                 predicate: i => i.IdempotencyKey == request.IdempotencyKey,
                 selector: i => i.InvoiceNumber);
@@ -72,9 +72,7 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
             if (existingInvoiceNumber != null)
                 return Result<string>.SuccessWithNote(existingInvoiceNumber, true, "تم تسجيل فاتورة المشتريات هذه مسبقاً.");
 
-            // =========================================================
-            // 🔍 2. الفحوصات الأساسية الموحّدة (الروابط الأب + سعر الصرف من الكاش + الوردية)
-            // =========================================================
+            // 2. الفحوصات الأساسية الموحّدة
             if (!await _invoiceTypeRepo.AnyAsync(t => t.InvoiceTypeId == request.InvoiceTypeId && t.IsActive))
                 return Result<string>.Failure("نوع فاتورة المشتريات غير موجود أو معطّل.", 400);
 
@@ -91,30 +89,37 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
             if (currency == null)
                 return Result<string>.Failure("العملة المحددة غير موجودة أو معطّلة.", 400);
 
-            // تحديد سعر الصرف النهائي (1 لليمني، أو المرسل، أو من ExchangeRateCacheService)
             decimal exchangeRate = 1m;
             if (!currency.IsBase)
             {
                 if (request.ExchangeRate.HasValue)
                 {
+                    // ✅ إصلاح: حماية ضد سعر صرف <= 0
+                    if (request.ExchangeRate.Value <= 0m)
+                        return Result<string>.Failure("سعر الصرف يجب أن يكون أكبر من الصفر.", 400);
+
                     exchangeRate = request.ExchangeRate.Value;
                 }
                 else
                 {
-                    var activeRates = await _exchangeRateCache.GetActiveRatesAsync();
+                    var activeRates = await _exchangeRateCache.GetActiveRatesAsync() ?? new Dictionary<int, decimal>();
                     if (!activeRates.TryGetValue(request.CurrencyId, out exchangeRate) || exchangeRate <= 0m)
                         return Result<string>.Failure("لا يوجد سعر صرف مفعل حالياً لهذه العملة؛ يرجى إدخال سعر الصرف أو تحديثه.", 400);
                 }
             }
 
-            // فحص الوردية: إلزامي فقط عند وجود دفع من درج الكاشير الرئيسي (AccountId = 1)
+            // فحص الوردية: إلزامي عند الدفع من الصندوق الرئيسي (1)، وممنوع تمرير <= 0
             var payments = request.Payments ?? Array.Empty<CreatePurchasePaymentItemDto>();
             bool hasMainDrawerPayment = payments.Any(p => p.AccountId == SystemAccountConsts.MainCashAccountId);
 
-            if (hasMainDrawerPayment && (!request.PeriodId.HasValue || request.PeriodId.Value <= 0))
+            // ✅ إصلاح: رفض PeriodId <= 0 إذا تم إرساله لمنع خطأ Foreign Key في SQL
+            if (request.PeriodId.HasValue && request.PeriodId.Value <= 0)
+                return Result<string>.Failure("رقم الوردية المحدد غير صالح.", 400);
+
+            if (hasMainDrawerPayment && !request.PeriodId.HasValue)
                 return Result<string>.Failure("عند الدفع من درج الصندوق الرئيسي، يجب وجود وردية مفتوحة (PeriodId).", 400);
 
-            if (request.PeriodId.HasValue && request.PeriodId.Value > 0)
+            if (request.PeriodId.HasValue)
             {
                 var periodInfo = await _periodRepo.GetAsync(
                     predicate: p => p.PeriodId == request.PeriodId.Value,
@@ -127,25 +132,39 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                     return Result<string>.Failure("لا يمكنك الصرف من درج الصندوق الرئيسي على وردية تخص كاشيراً آخر.", 403);
             }
 
-            // =========================================================
-            // 🧮 3. استدعاء الخدمة الأولى: فحص الوحدات وحساب السطور والإجماليات
-            // =========================================================
+            // 3. استدعاء خدمة التسعير والحسابات
             var pricingResult = await _pricingService.CalculateTotalsAsync(request.Items, payments, exchangeRate);
             if (!pricingResult.IsSuccess || pricingResult.Data == null)
-                return Result<string>.Failure(pricingResult.Message ?? "فشل حساب إجماليات فاتورة المشتريات.", pricingResult.StatusCode);
+                // ✅ إصلاح الخطأ الحرج: استخدام ErrorMessage بدلاً من Message
+                return Result<string>.Failure(pricingResult.ErrorMessage ?? "فشل حساب إجماليات فاتورة المشتريات.", pricingResult.StatusCode);
 
             var calc = pricingResult.Data;
 
-            // =========================================================
-            // 🔒 4. فتح الترانزاكشن وتنسيق خدمتي المخزون والدفع واعتماد الفاتورة
-            // =========================================================
+            // 4. فتح الترانزاكشن وتنسيق خدمتي المخزون والدفع واعتماد الفاتورة
             await _unitOfWork.BeginTransactionAsync(cancellationToken);
             try
             {
                 DateTime now = _dateTime.Now;
+
+                var lockKeys = calc.ProcessedItems
+                     .Select(i => LockKeys.InventoryProduct(i.ProductId))
+                     .Concat(payments.Select(p => LockKeys.FinancialAccount(p.AccountId)))
+                     .ToList();
+
+                if (request.PeriodId.HasValue)
+                    lockKeys.Add(LockKeys.Period(request.PeriodId.Value));
+
+                await _unitOfWork.AcquireLocksAsync(lockKeys, cancellationToken);
+
+                if (request.PeriodId.HasValue && await _periodRepo.AnyAsync(
+                    p => p.PeriodId == request.PeriodId.Value && (p.IsClosed || !p.IsActive)))
+                {
+                    await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    return Result<string>.Failure("الوردية المحددة غير صالحة أو مغلقة.", 400);
+                }
+
                 string invoiceNumber = await _sequenceGenerator.GetNextPurchaseInvoiceNumberAsync(cancellationToken);
 
-                // إنشاء رأس الفاتورة
                 var invoice = new PurchaseInvoice
                 {
                     InvoiceNumber = invoiceNumber,
@@ -170,7 +189,6 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                     UserModified = userId
                 };
 
-                // استدعاء الخدمة الثانية: بناء التفاصيل وتوريد المخزون وتحديث متوسط التكلفة (IAS 2)
                 await _inventoryService.ApplyInventoryAndCostingAsync(
                     invoice,
                     calc.ProcessedItems,
@@ -180,7 +198,6 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
 
                 await _invoiceRepo.AddAsync(invoice);
 
-                // استدعاء الخدمة الثالثة: معالجة الدفعات الفورية (إن وجدت)
                 if (payments.Count > 0)
                 {
                     var paymentResult = await _paymentService.ProcessImmediatePaymentsAsync(
@@ -195,11 +212,11 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                     if (!paymentResult.IsSuccess)
                     {
                         await _unitOfWork.RollbackTransactionAsync(cancellationToken);
-                        return Result<string>.Failure(paymentResult.Message ?? "فشل تسجيل الدفعات الفورية.", paymentResult.StatusCode);
+                        // ✅ إصلاح الخطأ الحرج: استخدام ErrorMessage بدلاً من Message
+                        return Result<string>.Failure(paymentResult.ErrorMessage ?? "فشل تسجيل الدفعات الفورية.", paymentResult.StatusCode);
                     }
                 }
 
-                // اعتماد كامل المعاملة بضربة واحدة
                 await _unitOfWork.CommitTransactionAsync(cancellationToken);
 
                 return Result<string>.Success(
@@ -207,11 +224,25 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
                     201,
                     $"تم حفظ فاتورة المشتريات ({invoiceNumber}) بنجاح وتوريد المخزون وتحديث التكلفة.");
             }
+
+            catch (ConcurrencyConflictException ex)
+            {
+                try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+                return Result<string>.Failure(ex.Message, 409);
+            }
+
+
             catch (Exception ex)
             {
-                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                try
+                {
+                    await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+                }
+                catch
+                {
+                    // تجاهل خطأ التراجع لاستكمال فحص التزامن
+                }
 
-                // حماية التزامن (Race Condition) لـ IdempotencyKey
                 var concurrentInvoiceNo = await _invoiceRepo.GetAsync(
                     predicate: i => i.IdempotencyKey == request.IdempotencyKey,
                     selector: i => i.InvoiceNumber);
@@ -223,5 +254,4 @@ namespace Application.Features.PurchaseInvoices.Commands.CreatePurchaseInvoice
             }
         }
     }
-
 }

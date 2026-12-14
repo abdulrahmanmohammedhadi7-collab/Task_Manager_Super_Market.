@@ -11,6 +11,8 @@ public partial class InventoryBalance
 
     public decimal Quantity { get; set; }
 
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+
     public DateTime? CreatedAt { get; set; }
 
     public int CreatedBy { get; set; }

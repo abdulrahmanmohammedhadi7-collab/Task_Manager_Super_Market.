@@ -4,7 +4,6 @@ using Inferastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
-
 namespace Inferastructure.Services
 {
     public class PromotionCacheService : IPromotionCacheService
@@ -13,6 +12,7 @@ namespace Inferastructure.Services
         private readonly IMemoryCache _cache;
         private readonly IDateTimeProvider _dateTime;
         private const string CACHE_KEY = "ActivePromotionsLookups";
+        private static readonly SemaphoreSlim _cacheLock = new(1, 1);
 
         public PromotionCacheService(AppDbContext context, IMemoryCache cache, IDateTimeProvider dateTime)
         {
@@ -23,15 +23,18 @@ namespace Inferastructure.Services
 
         public async Task<PromoLookupsData> GetPromotionsLookupsAsync()
         {
-            // 1. هل القواميس مبنية وموجودة في الـ RAM؟
-            if (!_cache.TryGetValue(CACHE_KEY, out PromoLookupsData? lookupsData) || lookupsData == null)
-            {
-                // =========================================================
-                // 🌟 2. تحميل محرك العروض מن الداتا بيز (بناء الكاش) 🌟
-                // =========================================================
+            // 1. المسار السريع بدون أي قفل (Fast Path)
+            if (_cache.TryGetValue(CACHE_KEY, out PromoLookupsData? lookupsData) && lookupsData != null)
+                return lookupsData;
 
-                // أ) جلب כל العروض (الفعالة إدارياً) مع قواعدها
-                // ملاحظة: لم נستخدم DateTime.Now כאן لكي لا نحبس وقتاً معيناً في الكاش
+            // 2. قفل خفيف يمنع Cache Stampede عند انتهاء الكاش منتصف الليل أو بعد ClearCache
+            await _cacheLock.WaitAsync();
+            try
+            {
+                if (_cache.TryGetValue(CACHE_KEY, out lookupsData) && lookupsData != null)
+                    return lookupsData;
+
+                // أ) جلب كل العروض الفعالة إدارياً مع قواعدها
                 var activePromotions = await _context.Promotions
                     .AsNoTracking()
                     .Where(p => p.IsActive == true)
@@ -39,7 +42,7 @@ namespace Inferastructure.Services
                         p.PromoId,
                         p.Priority,
                         p.PromoType.TypeName,
-                        p.StartDate, // נجلب التاريخ لفلترته لاحقاً في الـ Application
+                        p.StartDate,
                         p.EndDate,
                         p.PromotionRules
                             .Where(r => r.IsActive == true)
@@ -48,7 +51,6 @@ namespace Inferastructure.Services
                     ))
                     .ToListAsync();
 
-                // تحويل العروض الفعالة إلى قاموس سريع (Key = PromoID)
                 var activePromotionsDict = activePromotions.ToDictionary(p => p.PromoId);
                 var activePromoIds = activePromotionsDict.Keys.ToList();
 
@@ -59,11 +61,9 @@ namespace Inferastructure.Services
                     .Select(pi => new { pi.PromoID, pi.ProductID, pi.CategoryID })
                     .ToListAsync();
 
-                // =========================================================
-                // 🌟 3. بناء الـ Lookups الجاهزة للبحث 🌟
-                // =========================================================
+                // ج) بناء الـ Lookups الجاهزة للبحث
                 var productPromos = promoItemsList
-                    .Where(pi => pi.ProductID is int id)
+                    .Where(pi => pi.ProductID is int)
                     .Select(pi => new
                     {
                         Key = pi.ProductID!.Value,
@@ -72,7 +72,7 @@ namespace Inferastructure.Services
                     .ToLookup(x => x.Key, x => x.Promo);
 
                 var categoryPromos = promoItemsList
-                    .Where(pi => pi.CategoryID is int id)
+                    .Where(pi => pi.CategoryID is int)
                     .Select(pi => new
                     {
                         Key = pi.CategoryID!.Value,
@@ -80,16 +80,10 @@ namespace Inferastructure.Services
                     })
                     .ToLookup(x => x.Key, x => x.Promo);
 
-                // 4. تجميعها في الكائن النهائي
                 lookupsData = new PromoLookupsData(productPromos, categoryPromos);
 
-                // =========================================================
-                // 🌟 5. إعدادات حفظ الكاش 🌟
-                // =========================================================
-
-                // حساب المدة المتبقية حتى منتصف الليل
+                // د) حساب المدة المتبقية حتى منتصف الليل وحفظ الكاش
                 TimeSpan untilMidnight = _dateTime.Today.AddDays(1) - _dateTime.Now;
-
                 if (untilMidnight <= TimeSpan.Zero)
                     untilMidnight = TimeSpan.FromMinutes(1);
 
@@ -99,12 +93,14 @@ namespace Inferastructure.Services
                 };
 
                 _cache.Set(CACHE_KEY, lookupsData, cacheOptions);
+                return lookupsData;
             }
-
-            return lookupsData;
+            finally
+            {
+                _cacheLock.Release();
+            }
         }
 
-        // دالة مسح הכاش (يتم استدعاؤها من شاشة الإدارة אם أضاف المدير عرضاً جديداً)
         public void ClearCache()
         {
             _cache.Remove(CACHE_KEY);

@@ -1,19 +1,11 @@
-﻿using Application.Interfaces.Persistence;
-using Domain.Entities;
-using FluentValidation;
-
+﻿using FluentValidation;
 
 namespace Application.Features.Periods.Commands.OpenNewPeriod
 {
-
     public class OpenPeriodValidator : AbstractValidator<OpenPeriodCommand>
     {
-        private readonly IGenericRepository<Period> _periodRepo;
-
-        public OpenPeriodValidator(IGenericRepository<Period> periodRepo)
+        public OpenPeriodValidator()
         {
-            _periodRepo = periodRepo;
-
             CascadeMode = CascadeMode.StopOnFirstFailure;
 
             RuleFor(x => x.RegisterId)
@@ -32,12 +24,6 @@ namespace Application.Features.Periods.Commands.OpenNewPeriod
             RuleFor(x => x.OpeningCashYER)
                 .GreaterThanOrEqualTo(0m)
                 .WithMessage("الرصيد الافتتاحي للدرج لا يمكن أن يكون سالباً.");
-
-            RuleFor(x => x.RegisterId)
-                .MustAsync(async (registerId, ct) => !await _periodRepo.AnyAsync(
-                    p => p.RegisterId == registerId && !p.IsClosed && p.IsActive))
-                .WithMessage("يوجد وردية مفتوحة حالياً على جهاز الكاشير المحدد. يجب إغلاقها أولاً.")
-                .When(x => x.RegisterId > 0);
         }
     }
 }

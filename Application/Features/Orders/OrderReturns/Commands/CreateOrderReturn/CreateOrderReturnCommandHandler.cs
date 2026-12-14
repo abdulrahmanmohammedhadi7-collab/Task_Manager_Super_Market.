@@ -1,4 +1,5 @@
 ﻿using Application.Common.Models;
+using Application.Exceptions;
 using Application.Interfaces.Models;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
@@ -10,13 +11,6 @@ using System;
 
 namespace Application.Features.Orders.OrderReturns.Commands.CreateOrderReturn;
 
-/// <summary>
-/// هذا المايسترو (Handler) مسؤول عن معالجة "مرتجعات المبيعات" (Order Returns):
-/// 1. القسم الأول: يمنع تكرار المرتجع (Idempotency Check)، ويتحقق من أن أسباب الإرجاع صالحة ومسموح بها للمرتجعات.
-/// 2. القسم الثاني (داخل الترانزاكشن): يفحص الوردية الحالية، والفاتورة الأصلية، ويتأكد أنهما في نفس الفرع (LocationId)، ويفحص قابلية الأصناف للإرجاع (IsReturnable) والكميات المرتجعة سابقاً.
-/// 3. القسم الثالث: يحسب سعر الاسترداد الفعلي من الفاتورة الأصلية، ويعالج جبر الكسور لأقرب 100 ريال، ويفصل بين إطفاء دين الفاتورة والمبلغ النقدي المسترد من الصندوق الرئيسي.
-/// 4. القسم الرابع: يحفظ المرتجع وتفاصيله، ويعيد الكميات السليمة فقط للمخزون باستخدام لقطة معامل التحويل التاريخية (PiecesPerUnitSnapshot)، ويصرف النقدية من الصندوق الرئيسي، ويعتمد الترانزاكشن.
-/// </summary>
 public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturnCommand, Result<string>>
 {
     private readonly IGenericRepository<OrderReturn> _orderReturnRepo;
@@ -76,6 +70,8 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
     {
         // استخراج رقم الكاشير الحالي من التوكن
         int cashierId = _currentUser.UserId;
+        if (cashierId <= 0)
+            return Result<string>.Failure("بيانات المستخدم غير صالحة.", 401);
 
         // =========================================================
         // 🛡️ 0. الحماية من الضغطة المزدوجة (Idempotency Check)
@@ -96,6 +92,10 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
         // =========================================================
         // 🕵️‍♂️ القسم 1: التحقق من صلاحية أسباب الإرجاع (InventoryReasons)
         // =========================================================
+
+        if (request.Items == null || request.Items.Count == 0)
+            return Result<string>.Failure("يجب تحديد صنف واحد على الأقل لإرجاعه.");
+
 
         // 🛡️ حارس برمجي: منع تكرار نفس سطر الفاتورة (OrderDetailId) في نفس طلب المرتجع
         var requestedDetailIds = request.Items.Select(i => i.OrderDetailId).Distinct().ToList();
@@ -125,6 +125,17 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
         await _unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
+
+            // 🔒 قفل الوردية والفاتورة الأصلية بترتيب هرمي موحّد (01:PERIOD ثم 02:DOC)
+            await _unitOfWork.AcquireLocksAsync(
+                new[]
+                {
+                    LockKeys.Period(request.PeriodId),
+                    LockKeys.OrderDocument(request.OriginalOrderId)
+                },
+                cancellationToken);
+
+
             // 1. فحص الوردية الحالية للكاشير وجلب رقم الفرع/المعرض (LocationId) المرتبط بجهاز الكاشير
             var currentPeriodInfo = await _periodRepo.GetAsync(
                 predicate: p => p.PeriodId == request.PeriodId,
@@ -160,6 +171,14 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
             {
                 await _unitOfWork.RollbackTransactionAsync(cancellationToken);
                 return Result<string>.Failure("فاتورة المبيعات الأصلية غير موجودة أو ملغاة.");
+            }
+
+            // 🔒 قفل العميل (03:CUST بعد 01:PERIOD و 02:DOC) لمنع تداخل إطفاء الدين بالمرتجع مع سند قبض FIFO متزامن
+            if (originalOrder.CustomerId.HasValue)
+            {
+                await _unitOfWork.AcquireLocksAsync(
+                    new[] { LockKeys.Customer(originalOrder.CustomerId.Value) },
+                    cancellationToken);
             }
 
 
@@ -391,10 +410,13 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
             decimal cashToRefundCustomerYER = MoneyCalculator.RoundDecimal(finalTotalRefundAmountYER - amountDeductedFromOrderDebtYER);
 
             int refundStatusId;
+
             if (cashToRefundCustomerYER == finalTotalRefundAmountYER && finalTotalRefundAmountYER > 0)
                 refundStatusId = PaymentStatusConsts.Paid;
+
             else if (cashToRefundCustomerYER == 0)
                 refundStatusId = PaymentStatusConsts.Credit;
+
             else
                 refundStatusId = PaymentStatusConsts.Partial;
 
@@ -411,14 +433,14 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
                     return Result<string>.Failure("خطأ نظام: الصندوق النقدي الرئيسي غير موجود أو معطل!");
                 }
 
-                var accountBalances = await _financialAccountRepo.GetAccountBalancesAsync(new[] { SystemAccountConsts.MainCashAccountId });
-                accountBalances.TryGetValue(SystemAccountConsts.MainCashAccountId, out decimal availableCashInDrawerYER);
+                decimal availableCashInDrawerYER = await _financialAccountRepo.GetPeriodCashDrawerBalanceAsync(
+                     request.PeriodId, cancellationToken);
 
                 if (cashToRefundCustomerYER > availableCashInDrawerYER)
                 {
                     await _unitOfWork.RollbackTransactionAsync(cancellationToken);
                     return Result<string>.Failure(
-                        $"عفواً، رصيد الصندوق الرئيسي المتاح ({availableCashInDrawerYER} ريال) لا يكفي لرد المبلغ النقدي للعميل ({cashToRefundCustomerYER} ريال)!");
+                        $"عفواً، رصيد درج الوردية الحالية المتاح ({availableCashInDrawerYER} ريال) لا يكفي لرد المبلغ النقدي للعميل ({cashToRefundCustomerYER} ريال)!");
                 }
             }
 
@@ -455,8 +477,14 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
                 .ToList();
 
             var balancesDict = new Dictionary<int, InventoryBalance>();
+
             if (distinctProductIdsToRestock.Any())
             {
+                // 🔒 قفل أصناف المخزون السليمة العائدة للمعرض (05:INV بعد 02:DOC -> يستحيل الـ Deadlock)
+                await _unitOfWork.AcquireLocksAsync(
+                    distinctProductIdsToRestock.Select(LockKeys.InventoryProduct),
+                    cancellationToken);
+
                 var existingBalancesList = await _inventoryBalanceRepo.GetListTrackedAsync(
                     b => b.LocationId == currentPeriodInfo.LocationId && distinctProductIdsToRestock.Contains(b.ProductId)
                 );
@@ -575,14 +603,27 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
             // 6. الاعتماد النهائي وحفظ كل التغييرات بضربة واحدة!
             await _unitOfWork.CommitTransactionAsync(cancellationToken);
 
-            return Result<string>.Success(data: returnReceiptNumber,statusCode: 200,message: $"تم حفظ مرتجع المبيعات ({returnReceiptNumber}) بنجاح. (المخصوم من الدين: {amountDeductedFromOrderDebtYER} ريال، المسترد نقداً من الصندوق: {cashToRefundCustomerYER} ريال)."
+            return Result<string>.Success(data: returnReceiptNumber,statusCode: 201,message: $"تم حفظ مرتجع المبيعات ({returnReceiptNumber}) بنجاح. (المخصوم من الدين: {amountDeductedFromOrderDebtYER} ريال، المسترد نقداً من الصندوق: {cashToRefundCustomerYER} ريال)."
             );
         }
+
+        catch (ConcurrencyConflictException ex)
+        {
+            try { await _unitOfWork.RollbackTransactionAsync(CancellationToken.None); } catch { }
+            return Result<string>.Failure(ex.Message, 409);
+        }
+
         catch (Exception ex)
         {
-            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            try
+            {
+                await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            }
+            catch
+            {
+                // تجاهل فشل Rollback حتى نستمر في فحص التزامن وإرجاع الخطأ الصحيح
+            }
 
-            // 🛡️ معالجة التزامن (Race Condition) لو وصل طلبان بنفس الـ IdempotencyKey في نفس الملي ثانية
             var concurrentReturnNo = await _orderReturnRepo.GetAsync(
                 predicate: r => r.IdempotencyKey == request.IdempotencyKey,
                 selector: r => r.ReturnNumber
@@ -590,10 +631,10 @@ public class CreateOrderReturnCommandHandler : IRequestHandler<CreateOrderReturn
 
             if (concurrentReturnNo != null)
             {
-                return Result<string>.SuccessWithNote(concurrentReturnNo,true,"تم تنفيذ مرتجع المبيعات هذا مسبقاً.");
+                return Result<string>.SuccessWithNote(concurrentReturnNo, true, "تم تنفيذ مرتجع المبيعات هذا مسبقاً.");
             }
 
-            return Result<string>.Failure($"حدث خطأ داخلي أثناء حفظ مرتجع المبيعات: {ex.Message}");
+            return Result<string>.Failure($"حدث خطأ داخلي أثناء حفظ مرتجع المبيعات: {ex.Message}", 500);
         }
     }
 }

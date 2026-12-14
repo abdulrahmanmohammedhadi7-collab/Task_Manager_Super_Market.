@@ -15,6 +15,8 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.Code, "UQ__Inventor__A25C5AA7E5015C48").IsUnique();
 
+                builder.ToTable("InventoryReasons", tb =>tb.HasTrigger("TRG_ProtectSystemInventoryReasons"));
+
                 builder.Property(e => e.ReasonTypeId).HasColumnName("ReasonTypeID");
                 builder.Property(e => e.Code).HasMaxLength(50);
                 builder.Property(e => e.CreatedAt)

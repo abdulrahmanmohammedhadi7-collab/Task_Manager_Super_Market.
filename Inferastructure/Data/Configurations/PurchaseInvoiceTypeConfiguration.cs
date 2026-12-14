@@ -16,6 +16,8 @@ namespace Inferastructure.Data.Configurations
 
                 builder.HasIndex(e => e.TypeName, "UQ__Purchase__D4E7DFA839B4081E").IsUnique();
 
+                builder.ToTable("PurchaseInvoiceTypes", tb =>tb.HasTrigger("TRG_ProtectSystem_PurchaseInvoiceTypes"));
+
                 builder.Property(e => e.InvoiceTypeId).HasColumnName("InvoiceTypeID");
                 builder.Property(e => e.CreatedAt)
                     .HasPrecision(3)
