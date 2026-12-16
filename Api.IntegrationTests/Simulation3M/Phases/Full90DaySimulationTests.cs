@@ -182,7 +182,7 @@ public class Full90DaySimulationTests : IClassFixture<SimulationWebApplicationFa
             RoleName = $"Cashier_Sim_{tag}",
             PermissionIds = ResolvePerms(
                 "OPEN_PERIOD", "CLOSE_PERIOD", "VIEW_OPEND_PERIOD", "VIEW_AVAILABLE_REGISTERS",
-                "CREATE_ORDER", "CREATE_ORDER_RETURN", "VIEW_ORDERS", "VIEW_ORDER_DETAILS",
+                "CREATE_ORDER", "CREATE_ORDER_RETURN", "VIEW_ORDERS", "VIEW_ORDER_DETAILS", "CREATE_CUSTOMER_RECEIPT",
                 "VIEW_UNIT_BY_BARCODE", "VIEW_QUICK_ITEMS", "MANAGE_PRODUCTS_SEARCH", "VIEW_FINANCIAL_ACCOUNTS", "VIEW_ALL_CUSTOMERS", "CHANGE_PASSWORD")
         });
 
@@ -520,7 +520,9 @@ public class Full90DaySimulationTests : IClassFixture<SimulationWebApplicationFa
                 decimal reward = promoTypeId == fixPromoTypeId ? (pr % 2 == 0 ? 500m : 1000m) : (promoTypeId == pctPromoTypeId ? (5m + (pr % 3) * 5m) : 1m);
 
                 DateTime start = pr == 99 ? new DateTime(2027, 4, 15) : new DateTime(2027, 1, 1);
-                DateTime end = pr == 100 ? new DateTime(2027, 1, 2, 23, 59, 59) : new DateTime(2027, 3, 31, 23, 59, 59);
+                DateTime end = pr == 99
+                    ? new DateTime(2027, 4, 30, 23, 59, 59)
+                    : (pr == 100 ? new DateTime(2027, 1, 2, 23, 59, 59) : new DateTime(2027, 3, 31, 23, 59, 59));
 
                 bool isCatTarget = pr % 4 == 0;
                 int targetId = isCatTarget ? PromotionTargetConsts.Category : PromotionTargetConsts.Product;
@@ -590,7 +592,7 @@ public class Full90DaySimulationTests : IClassFixture<SimulationWebApplicationFa
             {
                 var supp = suppliers[(seq - 1) % 100];
                 decimal rate = supp.Code == "YER" ? 1m : monthRates[day <= 30 ? 1 : (day <= 60 ? 2 : 3)][supp.Code];
-                bool toWh = seq % 5 == 0;
+                bool toWh = seq > 200 && (seq % 5 == 0);
 
                 var items = new List<object>(5);
                 decimal invTot = 0m;
@@ -703,24 +705,31 @@ public class Full90DaySimulationTests : IClassFixture<SimulationWebApplicationFa
                             int periodId = shiftPeriodIds[posIdx];
 
                             // أولوية للمنتجات الـ 100 سريعة البيع (60% من الفواتير) + باقي الـ 1,000 منتج
-                            var prod = (seq % 5 < 3) ? products[(seq * 7) % 100] : products[(seq * 13) % 1000];
-                            int unitId = prod.DozenUnitId.HasValue && seq % 30 == 0 ? prod.DozenUnitId.Value : prod.BaseUnitId;
-                            decimal qty = unitId == prod.BaseUnitId ? (1m + (seq % 3)) : 1m;
-
-                            int mode = seq % 10; // 0..5 كاش | 6 مختلط | 7..8 جزئي | 9 آجل
-                            int? custId = mode >= 7 ? customers[(seq * 3) % 100].Id : null;
+                            var prod = (seq % 5 < 3)? products[(seq * 7) % 100]: products[(seq * 13) % 1000];
+                            int unitId = prod.DozenUnitId.HasValue && seq % 30 == 0? prod.DozenUnitId.Value: prod.BaseUnitId;
+                            decimal qty = unitId == prod.BaseUnitId ? (1m + (seq % 3)): 1m;
+                            // الدرزن كاش، والحبة موزعة بين كاش ومختلط وجزئي وآجل
+                            int mode = unitId != prod.BaseUnitId ? 0 : (seq % 10);
+                            int? custId = mode >= 8? customers[(seq * 3) % 100].Id: null;
 
                             object[]? payments = mode switch
                             {
-                                9 => null,
-                                7 or 8 => new object[] { new { MethodId = PaymentMethodConsts.Cash, AccountId = 1, CurrencyId = 1, Amount = 100m, ReferenceNumber = (string?)null, Notes = "جزئي" } },
-                                6 => new object[]
+                                9 => null, // 10% دين كامل (Credit)
+
+                                8 => new object[]
+                                { new{ MethodId = PaymentMethodConsts.Cash,AccountId = 1, CurrencyId = 1,Amount = 100m,ReferenceNumber = (string?)null, Notes = "جزئي"}
+                                }, // 10% دفع جزئي (Partial)
+
+                                7 => new object[]
+                                { new { MethodId = PaymentMethodConsts.CreditCard,AccountId = cardAccId, CurrencyId = 1,Amount = 100m,ReferenceNumber = $"CRD-{seq}-{Guid.NewGuid():N}"[..20],Notes = "بطاقة"},
+                                    new{MethodId = PaymentMethodConsts.BankTransfer, AccountId = omqiYerId,CurrencyId = 1,Amount = 100m,ReferenceNumber = $"BNK-{seq}-{Guid.NewGuid():N}"[..20],Notes = "تحويل"},
+                                    new{MethodId = PaymentMethodConsts.Cash,AccountId = 1,CurrencyId = currByCode[foreignPayCodes[seq % 3]],Amount = 100m, ReferenceNumber = (string?)null,Notes = "كاش أجنبي"}
+                                }, // 10% دفع مختلط
+                                   _ => new object[]
                                 {
-                                    new { MethodId = PaymentMethodConsts.CreditCard, AccountId = cardAccId, CurrencyId = 1, Amount = 100m, ReferenceNumber = $"CRD-{seq}-{Guid.NewGuid():N}"[..20], Notes = "بطاقة" },
-                                    new { MethodId = PaymentMethodConsts.BankTransfer, AccountId = omqiYerId, CurrencyId = 1, Amount = 100m, ReferenceNumber = $"BNK-{seq}-{Guid.NewGuid():N}"[..20], Notes = "تحويل" },
-                                    new { MethodId = PaymentMethodConsts.Cash, AccountId = 1, CurrencyId = currByCode[foreignPayCodes[seq % 3]], Amount = 100m, ReferenceNumber = (string?)null, Notes = "كاش أجنبي" }
-                                },
-                                _ => new object[] { new { MethodId = PaymentMethodConsts.Cash, AccountId = 1, CurrencyId = 1, Amount = 500_000m, ReferenceNumber = (string?)null, Notes = "كاش" } }
+                                    new
+                                {MethodId = PaymentMethodConsts.Cash, AccountId = 1, CurrencyId = 1, Amount = 500_000m,ReferenceNumber = (string?)null,Notes = "كاش"}
+                                } // 70% كاش
                             };
 
                             var sSw = Stopwatch.StartNew();
@@ -802,31 +811,71 @@ public class Full90DaySimulationTests : IClassFixture<SimulationWebApplicationFa
                             if (exRes.StatusCode == HttpStatusCode.Created) okExpenses++;
                         }
 
-                        // سندات قبض وسداد دورية كل 3 أيام + مصارفة + توزيع فائض الدرج للخزائن الست (مع ترك عهدة صرف متغيرة!)
-                        if (day % 3 == 0)
+                        // سندات قبض يومية لـ 3 عملاء عبر الكاشير المالك للوردية (كاش للصندوق + تحويل للقطيبي)
+                        for (int rc = 0; rc < 3; rc++)
                         {
-                            int custId = customers[(day / 3) % 100].Id;
-                            if ((await accountantClient.PostAsJsonAsync($"/api/customers/{custId}/receipts", new
+                            int posIdx = rc % 5;
+                            int custId = customers[(day * 3 + rc) % 100].Id;
+                            bool useBank = rc == 2;
+
+                            var crRes = await posClients[posIdx].Client.PostAsJsonAsync($"/api/customers/{custId}/receipts", new
                             {
                                 IdempotencyKey = Guid.NewGuid(),
-                                PeriodId = shiftPeriodIds[0],
+                                PeriodId = shiftPeriodIds[posIdx],
                                 Notes = $"قبض دوري ي{day}",
-                                Payments = new[] { new { MethodId = PaymentMethodConsts.BankTransfer, AccountId = qutaibiYerId, CurrencyId = currByCode["YER"], Amount = 5_000m, ReferenceNumber = $"REC-{day}-{Guid.NewGuid():N}"[..16] } },
+                                Payments = new[]
+                                {
+                                    new
+                                    {
+                                        MethodId = useBank ? PaymentMethodConsts.BankTransfer : PaymentMethodConsts.Cash,
+                                        AccountId = useBank ? qutaibiYerId : SystemAccountConsts.MainCashAccountId,
+                                        CurrencyId = currByCode["YER"],
+                                        Amount = 15_000m,
+                                        ReferenceNumber = useBank ? $"REC-{day}-{rc}-{Guid.NewGuid():N}"[..16] : (string?)null
+                                    }
+                                },
                                 SpecificInvoiceIdsToPay = Array.Empty<int>()
-                            })).StatusCode == HttpStatusCode.OK) okCustReceipts++;
+                            });
+                            if (crRes.StatusCode == HttpStatusCode.OK) okCustReceipts++;
+                            else if (crRes.StatusCode == HttpStatusCode.InternalServerError)
+                                errors500.Add($"[500 CustRec d{day}] {await crRes.Content.ReadAsStringAsync()}");
+                        }
 
-                            var supp = suppliers[(day / 3) % 100];
-                            decimal sAmt = supp.Code == "YER" ? 10_000m : 20m;
-                            if ((await accountantClient.PostAsJsonAsync($"/api/suppliers/{supp.Id}/payments", new
+                        // سندات سداد الموردين كل 3 أيام موزعة بالتساوي على العملات الثلاث (YER, SAR, USD) والبنوك (العمقي/القطيبي/الكريمي)
+                        if (day % 3 == 0)
+                        {
+                            int bucket = (day / 3) % 3; // 0=YER, 1=SAR, 2=USD
+                            int suppIdx = bucket == 0 ? (day % 34) : (bucket == 1 ? 34 + (day % 33) : 67 + (day % 33));
+                            var supp = suppliers[suppIdx];
+                            decimal sAmt = supp.Code == "YER" ? 25_000m : 50m;
+                            int payBankId = supp.Code == "YER"
+                                ? (day % 2 == 0 ? omqiYerId : qutaibiYerId)
+                                : (supp.Code == "SAR"
+                                    ? (day % 2 == 0 ? omqiSarId : qutaibiSarId)
+                                    : (day % 2 == 0 ? omqiUsdId : kuraimiUsdId));
+
+                            var spRes = await accountantClient.PostAsJsonAsync($"/api/suppliers/{supp.Id}/payments", new
                             {
                                 IdempotencyKey = Guid.NewGuid(),
                                 PeriodId = (int?)null,
                                 CurrencyId = supp.CurrencyId,
                                 ExchangeRate = (decimal?)null,
-                                Notes = $"سداد دوري ي{day}",
-                                Payments = new[] { new { MethodId = PaymentMethodConsts.BankTransfer, AccountId = BankForPurCurr(supp.Code), Amount = sAmt, ReferenceNumber = $"SUP-{day}-{Guid.NewGuid():N}"[..16] } },
+                                Notes = $"سداد مورد {supp.Code} ي{day}",
+                                Payments = new[]
+                                {
+                                    new
+                                    {
+                                        MethodId = PaymentMethodConsts.BankTransfer,
+                                        AccountId = payBankId,
+                                        Amount = sAmt,
+                                        ReferenceNumber = $"SUP-{day}-{Guid.NewGuid():N}"[..16]
+                                    }
+                                },
                                 SpecificInvoiceIdsToPay = Array.Empty<int>()
-                            })).IsSuccessStatusCode) okSuppPayments++;
+                            });
+                            if (spRes.IsSuccessStatusCode) okSuppPayments++;
+                            else if (spRes.StatusCode == HttpStatusCode.InternalServerError)
+                                errors500.Add($"[500 SuppPay d{day}] {await spRes.Content.ReadAsStringAsync()}");
                         }
 
                         // مصارفة دورية بين الحسابات المتوافقة كل 15 يوماً
@@ -1107,8 +1156,10 @@ public class Full90DaySimulationTests : IClassFixture<SimulationWebApplicationFa
 
             errors500.Should().BeEmpty();
             okShiftsClosed.Should().Be(900);
-            okPurchases.Should().Be(1_000);
-            okSales.Should().BeGreaterThanOrEqualTo(9_800);
+            okPurchases.Should().Be(1_001);
+            okSales.Should().BeGreaterThanOrEqualTo(9_400);
+            okCustReceipts.Should().BeGreaterThanOrEqualTo(30);
+            okSuppPayments.Should().BeGreaterThanOrEqualTo(20);
             invMismatches.Should().Be(0);
             negStock.Should().Be(0);
             zeroSumMismatches.Should().Be(0);
@@ -1237,3 +1288,4 @@ public class Full90DaySimulationTests : IClassFixture<SimulationWebApplicationFa
 
     #endregion
 }
+

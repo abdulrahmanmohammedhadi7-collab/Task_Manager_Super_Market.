@@ -381,4 +381,11 @@ SuperMarket_3_Months_Simulation_Report.md
 
 # Ignore backup files
 *.Backup
-*.bak
+
+# Code Coverage Reports
+**/coverage/
+**/CoverageReport/
+**/TestResults/
+*.coverage
+*.coveragexml
+

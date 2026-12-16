@@ -387,8 +387,8 @@ public class PromotionsTaxesAndRatesIntegrationTests : IntegrationTestBase
         {
             var user = await db.Users.FirstAsync(u => u.IsActive);
             var register = await db.Registers.FirstAsync(r => r.IsActive);
-            var category = await db.Categories.FirstAsync(c => c.IsActive);
-            var foreignCurrency = await db.Currencies.FirstAsync(c => c.IsActive && !c.IsBase);
+            var category = await db.Categories.FirstAsync(
+                c => c.IsActive && !db.Categories.Any(ch => ch.ParentCategoryId == c.CategoryId && ch.IsActive)); var foreignCurrency = await db.Currencies.FirstAsync(c => c.IsActive && !c.IsBase);
 
             var currentRateObj = await db.ExchangeRates.FirstOrDefaultAsync(r => r.CurrencyId == foreignCurrency.CurrencyId && r.IsCurrent && r.IsActive);
             decimal rate1 = currentRateObj?.RateToLocal ?? 140m;
@@ -488,8 +488,8 @@ public class PromotionsTaxesAndRatesIntegrationTests : IntegrationTestBase
         var seed = await ExecuteDbContextAsync(async db =>
         {
             var user = await db.Users.FirstAsync(u => u.IsActive);
-            var category = await db.Categories.FirstAsync(c => c.IsActive);
-            var sysTax = await db.TaxClasses.FirstOrDefaultAsync(t => t.IsSystem && t.IsActive);
+            var category = await db.Categories.FirstAsync(
+                c => c.IsActive && !db.Categories.Any(ch => ch.ParentCategoryId == c.CategoryId && ch.IsActive)); var sysTax = await db.TaxClasses.FirstOrDefaultAsync(t => t.IsSystem && t.IsActive);
             var foreignCurr = await db.Currencies.FirstAsync(c => c.IsActive && !c.IsBase);
             var currentForeignRate = await db.ExchangeRates.FirstOrDefaultAsync(r => r.CurrencyId == foreignCurr.CurrencyId && r.IsCurrent && r.IsActive);
             return new { user.UserId, user.Username, category.CategoryId, SysTax = sysTax, ForeignCurrId = foreignCurr.CurrencyId, CurrentRate = currentForeignRate?.RateToLocal };

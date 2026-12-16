@@ -247,8 +247,8 @@ public class CatalogAndOpeningBalancesIntegrationTests : IntegrationTestBase
         {
             var user = await db.Users.FirstAsync(u => u.IsActive);
             var register = await db.Registers.FirstAsync(r => r.IsActive);
-            var category = await db.Categories.FirstAsync(c => c.IsActive);
-            var taxClass = await db.TaxClasses.FirstOrDefaultAsync(t => t.IsActive && db.TaxRateHistories.Any(h => h.TaxClassId == t.TaxClassId && h.IsCurrent && h.IsActive))
+            var category = await db.Categories.FirstAsync(
+                c => c.IsActive && !db.Categories.Any(ch => ch.ParentCategoryId == c.CategoryId && ch.IsActive)); var taxClass = await db.TaxClasses.FirstOrDefaultAsync(t => t.IsActive && db.TaxRateHistories.Any(h => h.TaxClassId == t.TaxClassId && h.IsCurrent && h.IsActive))
                            ?? await db.TaxClasses.FirstAsync(t => t.IsActive);
 
             var period = new Period { RegisterId = register.RegisterId, Name = "وردية حماية وحدة", StartDate = DateTime.UtcNow.AddHours(-1), OpenedByUserId = user.UserId, OpeningCashYer = 10_000m, IsClosed = false, IsActive = true, CreatedAt = DateTime.UtcNow, CreatedBy = user.UserId, LastModified = DateTime.UtcNow, UserModified = user.UserId };
@@ -357,8 +357,8 @@ public class CatalogAndOpeningBalancesIntegrationTests : IntegrationTestBase
         {
             var user = await db.Users.FirstAsync(u => u.IsActive);
             var register = await db.Registers.FirstAsync(r => r.IsActive);
-            var category = await db.Categories.FirstAsync(c => c.IsActive);
-            var taxClass = await db.TaxClasses.FirstOrDefaultAsync(t => t.IsActive && db.TaxRateHistories.Any(h => h.TaxClassId == t.TaxClassId && h.IsCurrent && h.IsActive))
+            var category = await db.Categories.FirstAsync(
+                c => c.IsActive && !db.Categories.Any(ch => ch.ParentCategoryId == c.CategoryId && ch.IsActive)); var taxClass = await db.TaxClasses.FirstOrDefaultAsync(t => t.IsActive && db.TaxRateHistories.Any(h => h.TaxClassId == t.TaxClassId && h.IsCurrent && h.IsActive))
                            ?? await db.TaxClasses.FirstAsync(t => t.IsActive);
             var foreignCurrency = await db.Currencies.FirstAsync(c => c.IsActive && !c.IsBase);
 

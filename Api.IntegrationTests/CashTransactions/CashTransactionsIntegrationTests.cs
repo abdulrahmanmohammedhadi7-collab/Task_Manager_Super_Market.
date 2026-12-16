@@ -181,8 +181,10 @@ public class CashTransactionsIntegrationTests : IntegrationTestBase
             var user = await db.Users.FirstAsync(u => u.IsActive);
             var register = await db.Registers.FirstAsync(r => r.IsActive);
 
-            var banks = await db.FinancialAccounts.Where(a => a.IsActive && a.AccountTypeId == AccountTypeConsts.Bank).Take(2).ToListAsync();
-            while (banks.Count < 2)
+            var banks = await db.FinancialAccounts
+                .Where(a => a.IsActive && a.AccountTypeId == AccountTypeConsts.Bank && a.BaseCurrencyId == CurrencyConsts.YER)
+                .Take(2)
+                .ToListAsync(); while (banks.Count < 2)
             {
                 var b = new FinancialAccount { AccountName = $"بنك أرصدة {banks.Count + 1}-{Guid.NewGuid():N}"[..20], AccountTypeId = AccountTypeConsts.Bank, BaseCurrencyId = 1, IsSystem = false, IsActive = true, CreatedAt = DateTime.UtcNow, CreatedBy = user.UserId, LastModified = DateTime.UtcNow, UserModified = user.UserId };
                 db.FinancialAccounts.Add(b);
